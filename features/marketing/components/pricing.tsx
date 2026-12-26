@@ -12,7 +12,7 @@ const FREE_FEATURES = [
   "Default colour theme",
   "Unlimited PDF export",
   "ATS check with job keyword match",
-  "Unlimited bullet point conversion",
+  "20 bullet point conversions per month",
   "1 Suggestions run per month",
   "Custom sections",
 ];
@@ -27,7 +27,7 @@ const PRO_FEATURES = [
   "10 full rewrites per month",
   "10 tailor-to-job runs per month",
   "20 Suggestions runs per month",
-  "Unlimited bullet point conversion",
+  "300 bullet point conversions per month",
 ];
 
 type Interval = "monthly" | "annual";

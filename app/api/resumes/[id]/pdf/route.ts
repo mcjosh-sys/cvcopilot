@@ -6,9 +6,12 @@ import { parseResumeToTemplateResume } from "@/features/editor/helpers/resume-he
 import { getTemplateById } from "@/features/editor/resource/templates";
 import { getResume } from "@/features/resume/actions/resume.actions";
 import { runWithDom } from "@/lib/dom";
+import { isRateLimitError } from "@/lib/errors";
 import { attachmentDisposition, resumePdfFilename } from "@/lib/filename";
 import { renderReactToHtml } from "@/lib/pdf";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { handleRouteError } from "@/lib/utils";
+import { getUserId } from "@/server/action";
 import { generatePdf } from "@/server/action/pdf.action";
 import { NextResponse } from "next/server";
 
@@ -20,6 +23,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
+
+    // Each PDF starts a browser, so downloads are limited per user.
+    await enforceRateLimit("pdf", await getUserId());
 
     const resume = await getResume(id);
 
@@ -58,6 +64,12 @@ export async function GET(
     headers.set("Content-Disposition", attachmentDisposition(resumePdfFilename(resume)));
     return new NextResponse(blob, { headers });
   } catch (error) {
+    if (isRateLimitError(error)) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 429, headers: { "Retry-After": String(error.retryAfter) } },
+      );
+    }
     return handleRouteError(error);
   }
 }

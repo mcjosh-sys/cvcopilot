@@ -66,3 +66,25 @@ export function isUpgradeRequiredError(
 ): err is UpgradeRequiredError {
   return err instanceof UpgradeRequiredError;
 }
+
+/**
+ * Thrown when a user makes too many requests in a short time. The message is
+ * safe to show; `retryAfter` is in seconds.
+ */
+export class RateLimitError extends Error {
+  readonly retryAfter: number;
+
+  constructor(retryAfter: number) {
+    const seconds = Math.max(1, Math.ceil(retryAfter));
+    super(
+      `Too many requests. Try again in ${seconds} second${seconds === 1 ? "" : "s"}.`,
+    );
+    Object.setPrototypeOf(this, new.target.prototype);
+    this.name = "RateLimitError";
+    this.retryAfter = seconds;
+  }
+}
+
+export function isRateLimitError(err: unknown): err is RateLimitError {
+  return err instanceof RateLimitError;
+}

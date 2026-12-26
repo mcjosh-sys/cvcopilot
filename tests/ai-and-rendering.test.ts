@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { UpgradeRequiredError } from "@/lib/errors";
 
 let signedIn = true;
 let accessOk = true;
@@ -13,12 +14,17 @@ mock.module("@/server/action", () => ({
   },
 }));
 mock.module("@/lib/subscription", () => ({
-  checkAIAccess: async () => {
-    if (!accessOk) throw new Error("upgrade required");
+  reserveAIUsage: async () => {
+    if (!accessOk) {
+      throw new UpgradeRequiredError("AI Bullet Converter requires a Pro plan.", {
+        feature: "BULLETS",
+        requiredPlan: "PRO",
+      });
+    }
+    return { refund: async () => {} };
   },
-  checkAIUsage: async () => {},
-  incrementAIUsage: async () => {},
 }));
+mock.module("@/lib/rate-limit", () => ({ enforceRateLimit: async () => {} }));
 mock.module("@/features/ai/providers/factory", () => ({
   getMultiProvider: () => ({
     generate: async () => {
@@ -78,9 +84,9 @@ describe("convertToBullets", () => {
     expect(providerCalls).toBe(0);
   });
 
-  test("no access: rejected before any AI call", async () => {
+  test("no access: the limit message comes back, with no AI call", async () => {
     accessOk = false;
-    await expect(convertToBullets("text")).rejects.toThrow("upgrade");
+    expect(await convertToBullets("text")).toEqual({ ok: false, error: "AI Bullet Converter requires a Pro plan." });
     expect(providerCalls).toBe(0);
   });
 
@@ -91,7 +97,8 @@ describe("convertToBullets", () => {
   });
 
   test("signed in with access: converts", async () => {
-    expect(await convertToBullets("One. Two.")).toContain("<li>One</li>");
+    const result = await convertToBullets("One. Two.");
+    expect(result.ok && result.data).toContain("<li>One</li>");
     expect(providerCalls).toBe(1);
   });
 });

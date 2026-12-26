@@ -1,0 +1,67 @@
+import { prisma } from "@/lib/db";
+import { RateLimitError } from "@/lib/errors";
+
+/**
+ * Short-term limits per user, on top of the monthly AI quotas. They stop
+ * loops and bursts: retries after failed AI replies (which don't use up a
+ * credit) and repeated PDF downloads, which each start a browser.
+ */
+export const RATE_LIMITS = {
+  pdf: { limit: 5, windowMs: 60_000 },
+  bullets: { limit: 10, windowMs: 60_000 },
+  rewrite: { limit: 5, windowMs: 60_000 },
+  tailor: { limit: 5, windowMs: 60_000 },
+  suggestions: { limit: 5, windowMs: 60_000 },
+} as const;
+
+export type RateLimitName = keyof typeof RATE_LIMITS;
+
+/** Windows older than this are deleted now and then. */
+const KEEP_MS = 24 * 60 * 60 * 1000;
+/** Share of calls that also delete old windows. */
+const PRUNE_RATE = 0.02;
+
+/**
+ * Counts one request by this user against the named limit, in fixed windows
+ * shared by every server instance (the `rate_limits` table). Throws
+ * `RateLimitError` when the window is full.
+ *
+ * The limit check is part of the increment (`count < limit` in the update),
+ * so parallel requests can't all slip through.
+ */
+export async function enforceRateLimit(
+  name: RateLimitName,
+  userId: string,
+  now = new Date(),
+): Promise<void> {
+  const { limit, windowMs } = RATE_LIMITS[name];
+  const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
+  const key = `${name}:${userId}`;
+
+  const increment = () =>
+    prisma.rateLimit.updateMany({
+      where: { key, windowStart, count: { lt: limit } },
+      data: { count: { increment: 1 } },
+    });
+
+  let allowed = (await increment()).count === 1;
+  if (!allowed) {
+    // No row yet (first request in this window), or the window is full.
+    const created = await prisma.rateLimit.createMany({
+      data: [{ key, windowStart, count: 1 }],
+      skipDuplicates: true,
+    });
+    // Another request may have created the row first: count against it.
+    allowed = created.count === 1 || (await increment()).count === 1;
+  }
+
+  if (Math.random() < PRUNE_RATE) {
+    await prisma.rateLimit
+      .deleteMany({ where: { windowStart: { lt: new Date(now.getTime() - KEEP_MS) } } })
+      .catch((error) => console.error("[rate-limit] Could not delete old windows", error));
+  }
+
+  if (!allowed) {
+    throw new RateLimitError((windowStart.getTime() + windowMs - now.getTime()) / 1000);
+  }
+}
