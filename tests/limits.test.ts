@@ -111,7 +111,7 @@ describe("reserveAIUsage", () => {
   test("bullets have their own credits", async () => {
     await reserveAIUsage("user_1", "SUGGESTIONS");
     for (let i = 0; i < 20; i++) await reserveAIUsage("user_1", "BULLETS");
-    await expect(reserveAIUsage("user_1", "BULLETS")).rejects.toThrow("used all 20 AI Bullet Points credits");
+    await expect(reserveAIUsage("user_1", "BULLETS")).rejects.toThrow("used all 20 AI Bullet Converter credits");
   });
 });
 

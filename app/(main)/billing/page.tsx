@@ -30,7 +30,7 @@ const PRO_INCLUDES: [string, string][] = [
   ["AI Rewrite", "10 a month"],
   ["AI Tailor to Job", "10 a month"],
   ["AI Suggestions", "20 a month"],
-  ["AI Bullet Converter", "Unlimited"],
+  ["AI Bullet Converter", "300 a month"],
   ["PDF export", "Unlimited"],
   ["ATS check", "Included"],
 ];
@@ -40,7 +40,7 @@ const FREE_INCLUDES: [string, string][] = [
   ["Templates", "Aurora, Ledger, Slate"],
   ["Colour theme", "Default"],
   ["AI Suggestions", "1 a month"],
-  ["AI Bullet Converter", "Unlimited"],
+  ["AI Bullet Converter", "20 a month"],
   ["PDF export", "Unlimited"],
   ["ATS check", "Included"],
 ];

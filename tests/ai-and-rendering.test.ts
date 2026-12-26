@@ -16,7 +16,7 @@ mock.module("@/server/action", () => ({
 mock.module("@/lib/subscription", () => ({
   reserveAIUsage: async () => {
     if (!accessOk) {
-      throw new UpgradeRequiredError("AI Bullet Points requires a Pro plan.", {
+      throw new UpgradeRequiredError("AI Bullet Converter requires a Pro plan.", {
         feature: "BULLETS",
         requiredPlan: "PRO",
       });
@@ -86,7 +86,7 @@ describe("convertToBullets", () => {
 
   test("no access: the limit message comes back, with no AI call", async () => {
     accessOk = false;
-    expect(await convertToBullets("text")).toEqual({ ok: false, error: "AI Bullet Points requires a Pro plan." });
+    expect(await convertToBullets("text")).toEqual({ ok: false, error: "AI Bullet Converter requires a Pro plan." });
     expect(providerCalls).toBe(0);
   });
 

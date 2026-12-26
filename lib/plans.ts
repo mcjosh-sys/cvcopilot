@@ -36,5 +36,5 @@ export const AI_FEATURE_LABELS: Record<AIFeature, string> = {
   REWRITE: "AI Rewrite",
   TAILOR: "AI Tailor to Job",
   SUGGESTIONS: "AI Suggestions",
-  BULLETS: "AI Bullet Points",
+  BULLETS: "AI Bullet Converter",
 };
