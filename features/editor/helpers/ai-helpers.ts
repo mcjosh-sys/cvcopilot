@@ -1,4 +1,5 @@
 import { convertToBullets } from "@/features/ai/actions/rewrite.action";
+import { unwrapLimited } from "@/lib/action-result";
 import { AISuggestion } from "@/features/ai/prompts";
 import { SkillCategory, SkillLevel } from "@/lib/generated/prisma";
 import { normalizeString } from "@/lib/utils";
@@ -132,7 +133,7 @@ async function extractEntries(item: { description?: string | null }) {
   const entries = extractListItems(
     isBullet(item.description)
       ? item.description
-      : await convertToBullets(item.description),
+      : unwrapLimited(await convertToBullets(item.description)),
   );
   return entries;
 }

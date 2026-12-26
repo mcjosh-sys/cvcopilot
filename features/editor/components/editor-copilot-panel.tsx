@@ -23,6 +23,7 @@ import { useAtsReport } from "@/features/ats/hooks/use-ats-report";
 import { useModal } from "@/hooks/use-modal";
 import { useResumeAI } from "@/hooks/use-resume-ai";
 import useSimpleDebounce from "@/hooks/use-simple-debounce";
+import { LimitReachedError } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { useAISuggestionStore } from "@/store/ai-suggestions.store";
 import { AI_LIMITS } from "@/lib/plans";
@@ -276,6 +277,7 @@ export function EditorCopilotPanel({
 
   const handleApplySuggestion = async (suggestion: AISuggestion) => {
     setApplyingId(suggestion.id);
+    let keepSuggestion = false;
     try {
       const { isUpdated, steps: newSteps } = await applySuggestion(
         suggestion,
@@ -290,11 +292,17 @@ export function EditorCopilotPanel({
         toast.error(APPLY_ERROR, { position: "top-right" });
       }
     } catch (err) {
-      console.error(err);
-      toast.error(APPLY_ERROR, { position: "top-right" });
+      if (err instanceof LimitReachedError) {
+        // Out of credits or too fast: keep the suggestion to apply later.
+        keepSuggestion = true;
+        toast.warning(err.message, { position: "top-right" });
+      } else {
+        console.error(err);
+        toast.error(APPLY_ERROR, { position: "top-right" });
+      }
     } finally {
       setTimeout(() => {
-        removeSuggestion(suggestion.id);
+        if (!keepSuggestion) removeSuggestion(suggestion.id);
         setApplyingId(null);
       }, 1200);
     }

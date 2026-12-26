@@ -66,6 +66,12 @@ export function DownloadPdfButton({
       }
 
       const response = await fetch(`/api/resumes/${encodeURIComponent(id)}/pdf`);
+      if (response.status === 429) {
+        // Too many downloads in a short time: the server says when to retry.
+        const body = await response.json().catch(() => null);
+        toast.warning(body?.error || "Too many downloads. Try again in a minute.");
+        return;
+      }
       if (!response.ok) {
         throw new Error(`Failed to generate PDF (${response.status})`);
       }

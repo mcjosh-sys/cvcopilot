@@ -17,6 +17,7 @@ enum AIFeature {
   REWRITE
   TAILOR
   SUGGESTIONS
+  BULLETS
 }
 
 enum SectionType {
@@ -324,6 +325,17 @@ model UsageRecord {
   @@index([userId])
   @@index([userId, feature])
   @@map("usage_records")
+}
+
+/// Requests per key (feature and user) in fixed time windows. See lib/rate-limit.ts.
+model RateLimit {
+  key         String
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+  @@index([windowStart])
+  @@map("rate_limits")
 }
 
 model APIKey {

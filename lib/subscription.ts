@@ -41,14 +41,24 @@ export async function checkResumeLimit(userId: string): Promise<void> {
 
 // ─── AI access & usage ────────────────────────────────────────────────────────
 
+export type AIUsageReservation = {
+  /** Gives the credit back, for when the AI call fails. */
+  refund: () => Promise<void>;
+};
+
 /**
- * Throws `UpgradeRequiredError` if the user's plan does not allow the feature
- * at all (limit === 0). Call this before any metered AI action.
+ * Uses one of the user's monthly credits for the feature. Throws
+ * `UpgradeRequiredError` when the plan doesn't include the feature or this
+ * month's credits are used up. Call it before the AI call, and refund the
+ * credit if that call fails.
+ *
+ * The limit check is part of the increment (`count < limit` in the update),
+ * so parallel calls can't spend more than the limit.
  */
-export async function checkAIAccess(
+export async function reserveAIUsage(
   userId: string,
   feature: AIFeature,
-): Promise<void> {
+): Promise<AIUsageReservation> {
   const plan = await getUserPlan(userId);
   const limit = AI_LIMITS[plan][feature];
   if (limit === 0) {
@@ -57,49 +67,44 @@ export async function checkAIAccess(
       { feature, requiredPlan: "PRO" },
     );
   }
-}
 
-/**
- * Throws `UpgradeRequiredError` if the user has exhausted their monthly quota
- * for the given feature. Call this after `checkAIAccess`.
- */
-export async function checkAIUsage(
-  userId: string,
-  feature: AIFeature,
-): Promise<void> {
-  const plan = await getUserPlan(userId);
-  const limit = AI_LIMITS[plan][feature];
-  if (limit === Infinity) return;
+  const where = { userId, feature, periodStart: currentPeriodStart() };
+  const increment = () =>
+    prisma.usageRecord.updateMany({
+      where: limit === Infinity ? where : { ...where, count: { lt: limit } },
+      data: { count: { increment: 1 } },
+    });
 
-  const periodStart = currentPeriodStart();
-  const record = await prisma.usageRecord.findUnique({
-    where: { userId_feature_periodStart: { userId, feature, periodStart } },
-    select: { count: true },
-  });
-  const used = record?.count ?? 0;
+  let reserved = (await increment()).count === 1;
+  if (!reserved) {
+    // No record yet this month, or the credits are used up.
+    const created = await prisma.usageRecord.createMany({
+      data: [{ ...where, count: 1 }],
+      skipDuplicates: true,
+    });
+    // Another call may have created the record first: count against it.
+    reserved = created.count === 1 || (await increment()).count === 1;
+  }
 
-  if (used >= limit) {
+  if (!reserved) {
     throw new UpgradeRequiredError(
       `You've used all ${limit} ${AI_FEATURE_LABELS[feature]} credits for this month.`,
-      { feature, requiredPlan: "PRO", usage: { used, limit } },
+      { feature, requiredPlan: "PRO", usage: { used: limit, limit } },
     );
   }
-}
 
-/**
- * Increments the usage counter for the given feature in the current month.
- * Creates the record if it doesn't exist, resets if the month has rolled over.
- */
-export async function incrementAIUsage(
-  userId: string,
-  feature: AIFeature,
-): Promise<void> {
-  const periodStart = currentPeriodStart();
-  await prisma.usageRecord.upsert({
-    where: { userId_feature_periodStart: { userId, feature, periodStart } },
-    create: { userId, feature, periodStart, count: 1 },
-    update: { count: { increment: 1 } },
-  });
+  return {
+    refund: async () => {
+      try {
+        await prisma.usageRecord.updateMany({
+          where: { ...where, count: { gt: 0 } },
+          data: { count: { decrement: 1 } },
+        });
+      } catch (error) {
+        console.error("[usage] Could not refund an AI credit", error);
+      }
+    },
+  };
 }
 
 // ─── Usage summary (for UI display) ──────────────────────────────────────────

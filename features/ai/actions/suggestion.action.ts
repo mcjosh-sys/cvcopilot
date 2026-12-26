@@ -1,9 +1,9 @@
 "use server";
 
-import { AppError } from "@/lib/errors";
+import { meteredAICall, parseAIReply } from "@/features/ai/metered-call";
+import { returnLimits } from "@/lib/action-result";
 import { AIFeature } from "@/lib/generated/prisma";
 import { parseAIJSON } from "@/lib/utils";
-import { checkAIUsage, incrementAIUsage } from "@/lib/subscription";
 import { getUserId } from "@/server/action";
 import { AIResume } from "../prompts";
 import {
@@ -33,25 +33,14 @@ export async function getAISuggestions(
   jobDescription: string,
   atsContext?: AtsContext,
 ) {
-  const userId = await getUserId();
-  await checkAIUsage(userId, AIFeature.SUGGESTIONS);
-
-  const provider = getMultiProvider();
-  const prompt = buildSuggestionPrompt(
-    jobDescription,
-    resume,
-    cleanAtsContext(atsContext),
-  );
-  const response = await provider.generate(prompt, "suggestion");
-
-  try {
-    const parsed = parseAIJSON<AISuggestion[]>(response);
-    await incrementAIUsage(userId, AIFeature.SUGGESTIONS);
-    return parsed;
-  } catch (error) {
-    throw new AppError("Failed to parse AI response", {
-      code: "AI_RESPONSE_PARSE_ERROR",
-      cause: error,
+  return returnLimits(async () => {
+    const userId = await getUserId();
+    return meteredAICall(userId, AIFeature.SUGGESTIONS, "suggestions", async () => {
+      const response = await getMultiProvider().generate(
+        buildSuggestionPrompt(jobDescription, resume, cleanAtsContext(atsContext)),
+        "suggestion",
+      );
+      return parseAIReply(() => parseAIJSON<AISuggestion[]>(response));
     });
-  }
+  });
 }

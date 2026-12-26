@@ -9,6 +9,7 @@ import { AIResume } from "@/features/ai/prompts";
 import type { AtsContext } from "@/features/ai/prompts/suggestion.prompt";
 import { stepsToAIResume } from "@/features/editor/helpers/resume-helpers";
 import { Step } from "@/features/editor/types/editor-resume.type";
+import { unwrapLimited } from "@/lib/action-result";
 import { AppError } from "@/lib/errors";
 import { useAISuggestionStore } from "@/store/ai-suggestions.store";
 import { useState } from "react";
@@ -39,8 +40,10 @@ export function useResumeAI({ steps }: { steps: Step[] }) {
     setStatus("rewriting");
     setError(null);
     try {
-      const response = await rewriteResume(
-        stepsToAIResume(steps.filter((s) => s.enabled && s.id !== "header")),
+      const response = unwrapLimited(
+        await rewriteResume(
+          stepsToAIResume(steps.filter((s) => s.enabled && s.id !== "header")),
+        ),
       );
       return merge(steps, response);
     } catch (error) {
@@ -60,9 +63,11 @@ export function useResumeAI({ steps }: { steps: Step[] }) {
     setStatus("rewriting");
     setError(null);
     try {
-      const response = await tailorResume(
-        jobDescription,
-        stepsToAIResume(steps.filter((s) => s.enabled && s.id !== "header")),
+      const response = unwrapLimited(
+        await tailorResume(
+          jobDescription,
+          stepsToAIResume(steps.filter((s) => s.enabled && s.id !== "header")),
+        ),
       );
       return merge(steps, response);
     } catch (error) {
@@ -85,16 +90,18 @@ export function useResumeAI({ steps }: { steps: Step[] }) {
     setIsSuggesting(true);
     setSuggestionError(null);
     try {
-      const response = await getAISuggestions(
-        stepsToAIResume(
-          steps.filter(
-            (s) =>
-              s.enabled &&
-              ["summary", "experience", "projects", "skills"].includes(s.id),
+      const response = unwrapLimited(
+        await getAISuggestions(
+          stepsToAIResume(
+            steps.filter(
+              (s) =>
+                s.enabled &&
+                ["summary", "experience", "projects", "skills"].includes(s.id),
+            ),
           ),
+          jobDescription,
+          atsContext,
         ),
-        jobDescription,
-        atsContext,
       );
       setSuggestions(response);
       if (!response?.length) {
