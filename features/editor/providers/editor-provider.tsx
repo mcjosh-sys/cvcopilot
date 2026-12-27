@@ -15,6 +15,12 @@ import { useStepper } from "../hooks/use-stepper";
 import { DEFAULT_STEPS, FIXED_STEP_IDS } from "../resource/steps";
 import { AddStepInput } from "../types/editor-resume.type";
 
+/** Apple devices use Cmd for shortcuts; everything else uses Ctrl. */
+function isApplePlatform() {
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+  return /mac|iphone|ipad|ipod/i.test(nav.userAgentData?.platform || nav.userAgent);
+}
+
 export default function EditorProvider({ children }: BaseProps) {
   const [activeMobileMode, setActiveMobileMode] =
     useState<MobileEditorMode>("edit");
@@ -58,7 +64,7 @@ export default function EditorProvider({ children }: BaseProps) {
   // Global keyboard shortcut: Cmd/Ctrl+Z → undo, Cmd/Ctrl+Shift+Z → redo
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const isMac = navigator.platform.toUpperCase().includes("MAC");
+      const isMac = isApplePlatform();
       const modifier = isMac ? e.metaKey : e.ctrlKey;
       if (!modifier) return;
 

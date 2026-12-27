@@ -7,7 +7,6 @@ import type { RawResume } from "@/features/resume/actions/resume.actions";
 import { $Enums, Prisma } from "@/lib/generated/prisma";
 import { parseDateInput } from "@/lib/utils";
 import { WithoutResume } from "@/types";
-import { cloneDeep } from "lodash";
 import { TemplateResume } from "../components/resume-template-renderer";
 import { getIconById } from "../resource/icons";
 import { DEFAULT_STEPS } from "../resource/steps";
@@ -463,7 +462,7 @@ export function stepsToAIResume(steps: Step[]): AIResume {
   ];
 
   return steps.map((step) => {
-    const content = cloneDeep(step.data);
+    const content = structuredClone(step.data);
     if (
       content &&
       (RICH_TEXT_STEP_IDS.includes(step.id) ||

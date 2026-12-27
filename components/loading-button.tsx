@@ -16,24 +16,21 @@ export const LoadingButton: React.FC<LoadingButtonProps> = ({
   className,
   ...props
 }) => {
-  const [status, setStatus] = useState<"idle" | "loading" | "complete">("idle");
+  // A check mark shows for 2 seconds after loading finishes.
+  const [wasLoading, setWasLoading] = useState(isLoading);
+  const [showComplete, setShowComplete] = useState(false);
+  if (wasLoading !== isLoading) {
+    setWasLoading(isLoading);
+    setShowComplete(!!wasLoading && !isLoading);
+  }
 
   useEffect(() => {
-    let timer: NodeJS.Timeout;
+    if (!showComplete) return;
+    const timer = setTimeout(() => setShowComplete(false), 2000);
+    return () => clearTimeout(timer);
+  }, [showComplete]);
 
-    if (isLoading) {
-      setStatus("loading");
-    } else if (status === "loading") {
-      setStatus("complete");
-      timer = setTimeout(() => {
-        setStatus("idle");
-      }, 2000);
-    }
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [isLoading]);
+  const status = isLoading ? "loading" : showComplete ? "complete" : "idle";
 
   return (
     <Button

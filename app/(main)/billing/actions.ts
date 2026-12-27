@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { RESUME_LIMITS } from "@/lib/plans";
 import { getUsageSummary, getUserPlan } from "@/lib/subscription";
 import { getUserId } from "@/server/action";
 import { cancelSubscription, fetchSubscription } from "@/lib/paystack";
@@ -41,7 +42,7 @@ export async function getBillingData(): Promise<BillingData> {
     getUsageSummary(userId),
   ]);
 
-  const resumeLimit = plan === "FREE" ? 2 : Infinity;
+  const resumeLimit = RESUME_LIMITS[plan];
 
   return {
     plan: plan as "FREE" | "PRO" | "TEAM",

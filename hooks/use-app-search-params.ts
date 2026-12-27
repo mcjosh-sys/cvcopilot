@@ -29,9 +29,12 @@ export const useAppSearchParams = ({
     return nextValues;
   }, [values, watchKeys]);
 
-  const stableWatchValues = useMemo(() => {
-    return watchValues;
-  }, [JSON.stringify(watchValues)]);
+  // The same object until a watched value changes.
+  const watchKey = JSON.stringify(watchValues);
+  const stableWatchValues = useMemo(
+    () => JSON.parse(watchKey) as Record<string, string | null>,
+    [watchKey],
+  );
 
   const watch = useCallback(
     (keys: string | string[], { replace = false } = {}) => {
