@@ -16,6 +16,14 @@ import { getUserId } from "@/server/action";
 import { deletePhoto, uploadPhoto } from "@/server/images";
 import { analyzeResume } from "@/features/ats/engine/analyze";
 import { parseResumeToTemplateResume } from "@/features/editor/helpers/resume-helpers";
+import {
+  CHILD_LISTS,
+  changedLists,
+  listsOf,
+  rowsToStore,
+  type ChildList,
+  type ChildRows,
+} from "@/features/resume/helpers/child-rows";
 
 export type RawResume = {
   id?: string;
@@ -49,38 +57,44 @@ export type RawResume = {
   createdAt?: Date;
 };
 
+const RESUME_LISTS = {
+  workExperiences: true,
+  educations: true,
+  otherFields: {
+    orderBy: { order: "asc" },
+  },
+  sections: {
+    orderBy: { order: "asc" },
+  },
+  links: true,
+  skills: true,
+  projects: {
+    orderBy: { order: "asc" },
+  },
+  certifications: {
+    orderBy: { order: "asc" },
+  },
+  awards: {
+    orderBy: { order: "asc" },
+  },
+  languages: {
+    orderBy: { order: "asc" },
+  },
+} satisfies Prisma.ResumeInclude;
+
+/** A resume `userId` owns, with its lists. Deleted resumes count as not found. */
+function findOwnedResume(userId: string, id: string) {
+  return prisma.resume.findUnique({
+    where: { id, userId, isDeleted: false },
+    include: RESUME_LISTS,
+  });
+}
+
+type StoredResume = NonNullable<Awaited<ReturnType<typeof findOwnedResume>>>;
+
 /** A resume the user owns. Deleted resumes count as not found. */
 export async function getResume(id: string) {
-  const userId = await getUserId();
-
-  const resume = await prisma.resume.findUnique({
-    where: { id, userId, isDeleted: false },
-    include: {
-      workExperiences: true,
-      educations: true,
-      otherFields: {
-        orderBy: { order: "asc" },
-      },
-      sections: {
-        orderBy: { order: "asc" },
-      },
-      links: true,
-      skills: true,
-      projects: {
-        orderBy: { order: "asc" },
-      },
-      certifications: {
-        orderBy: { order: "asc" },
-      },
-      awards: {
-        orderBy: { order: "asc" },
-      },
-      languages: {
-        orderBy: { order: "asc" },
-      },
-    },
-  });
-  return resume;
+  return findOwnedResume(await getUserId(), id);
 }
 
 /**
@@ -190,80 +204,107 @@ async function insertResume(
 
 /**
  * Overwrites a resume the user owns. Only saveResume calls this, after its
- * checks. `photoUrl` undefined leaves the stored photo as it is. Fails if the
- * resume was deleted meanwhile, so a late save can't attach a photo to it.
+ * checks. `photoUrl` undefined leaves the stored photo as it is.
+ *
+ * Only the lists that differ from `stored` are rewritten. If the resume was
+ * saved somewhere else in the meantime, it compares again with what is stored
+ * now. If it was deleted, the save fails, so a late save can't attach a photo
+ * to it.
  */
 async function overwriteResume(
   userId: string,
-  id: string,
   data: RawResume,
   photoUrl: string | null | undefined,
-  currentPhotoUrl: string | null | undefined,
+  stored: StoredResume,
 ) {
-  const {
-    workExperiences,
-    educations,
-    otherFields,
-    links,
-    skills,
-    sections,
-    projects,
-    certifications,
-    awards,
-    languages,
-  } = data;
+  const rows = rowsToStore(data);
+  for (let attempt = 1; ; attempt++) {
+    const saved = await writeChanges(userId, data, rows, photoUrl, stored);
+    if (saved) return saved;
 
-  return await prisma.resume.update({
-    where: { id, userId, isDeleted: false },
-    data: {
-      ...pickClientFields(data),
-      photoUrl,
-      atsScore: scoreResume({
-        ...data,
-        photoUrl: photoUrl === undefined ? currentPhotoUrl : photoUrl,
-      }),
-      links: {
-        deleteMany: {},
-        create: links?.filter((link) => link.name && link.url) as any,
-      },
-      workExperiences: {
-        deleteMany: {},
-        create: workExperiences,
-      },
-      educations: {
-        deleteMany: {},
-        create: educations,
-      },
-      otherFields: {
-        deleteMany: {},
-        create: otherFields,
-      },
-      sections: {
-        deleteMany: {},
-        create: sections ?? [],
-      },
-      skills: {
-        deleteMany: {},
-        create: skills ?? [],
-      },
-      projects: {
-        deleteMany: {},
-        create: projects ?? [],
-      },
-      certifications: {
-        deleteMany: {},
-        create: certifications ?? [],
-      },
-      awards: {
-        deleteMany: {},
-        create: awards ?? [],
-      },
-      languages: {
-        deleteMany: {},
-        create: languages ?? [],
-      },
+    const current = await findOwnedResume(userId, stored.id);
+    if (!current) throw new AppError("Resume not found", { status: 404 });
+    if (attempt === 2) {
+      throw new AppError("This resume was saved somewhere else at the same time. Try again.", {
+        status: 409,
+      });
+    }
+    stored = current;
+  }
+}
+
+/** The Prisma model behind each list. */
+const LIST_MODELS = {
+  links: "link",
+  workExperiences: "workExperience",
+  educations: "education",
+  otherFields: "otherField",
+  sections: "section",
+  skills: "skill",
+  projects: "project",
+  certifications: "certification",
+  awards: "award",
+  languages: "language",
+} as const satisfies Record<ChildList, keyof Prisma.TransactionClient>;
+
+/** The two calls a rewrite makes, which every list's model has. */
+type ListModel = {
+  deleteMany(args: { where: { resumeId: string } }): Promise<unknown>;
+  createMany(args: { data: Record<string, unknown>[] }): Promise<unknown>;
+};
+
+function listModel(tx: Prisma.TransactionClient, list: ChildList): ListModel {
+  return tx[LIST_MODELS[list]] as unknown as ListModel;
+}
+
+/**
+ * One try at saving, in a transaction. Writes nothing and returns null when
+ * the resume is no longer the version `stored` describes.
+ */
+async function writeChanges(
+  userId: string,
+  data: RawResume,
+  rows: ChildRows,
+  photoUrl: string | null | undefined,
+  stored: StoredResume,
+) {
+  const changed = changedLists(listsOf(stored), rows);
+  const lists = CHILD_LISTS.filter((list) => changed.has(list));
+
+  return prisma.$transaction(
+    async (tx) => {
+      // An unchanged updatedAt means nothing was saved since `stored` was
+      // read. The update also locks the resume row, so a save from another
+      // tab waits here until this one is done, then sees the new updatedAt.
+      const { count } = await tx.resume.updateMany({
+        where: { id: stored.id, userId, isDeleted: false, updatedAt: stored.updatedAt },
+        data: {
+          ...pickClientFields(data),
+          photoUrl,
+          atsScore: scoreResume({
+            ...data,
+            photoUrl: photoUrl === undefined ? stored.photoUrl : photoUrl,
+          }),
+        },
+      });
+      if (count === 0) return null;
+
+      // Delete back to front, so sections go before the other fields they
+      // point at, and create front to back.
+      for (const list of [...lists].reverse()) {
+        await listModel(tx, list).deleteMany({ where: { resumeId: stored.id } });
+      }
+      for (const list of lists) {
+        if (rows[list].length === 0) continue;
+        await listModel(tx, list).createMany({
+          data: rows[list].map((row) => ({ ...row, resumeId: stored.id })),
+        });
+      }
+
+      return tx.resume.findUniqueOrThrow({ where: { id: stored.id } });
     },
-  });
+    { maxWait: 5_000, timeout: 15_000 },
+  );
 }
 
 /**
@@ -494,8 +535,8 @@ export async function saveResume(data: RawResume) {
 
   let saved;
   try {
-    saved = id
-      ? await overwriteResume(userId, id, rest, photoUrl, existing?.photoUrl)
+    saved = existing
+      ? await overwriteResume(userId, rest, photoUrl, existing)
       : await insertResume(userId, rest, photoUrl ?? null);
   } catch (error) {
     // Nothing points at the new upload (the resume may have been deleted
