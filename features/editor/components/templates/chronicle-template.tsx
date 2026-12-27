@@ -7,6 +7,7 @@ import {
   location,
   type ResumeTemplateRendererProps,
 } from "./shared";
+import { skillGroups } from "@/lib/skill-categories";
 
 export function ChronicleTemplate({
   template,
@@ -269,9 +270,15 @@ export function ChronicleTemplate({
                 >
                   Skills
                 </p>
-                <p className="text-xs text-neutral-700 font-medium leading-relaxed">
-                  {data.skills.map((s) => s.name).join(", ")}
-                </p>
+                {skillGroups(data.skills).map((group) => (
+                  <p
+                    key={group.category}
+                    className="text-xs text-neutral-700 font-medium leading-relaxed"
+                  >
+                    {group.heading && <span className="font-bold">{group.heading}: </span>}
+                    {group.skills.map((s) => s.name).join(", ")}
+                  </p>
+                ))}
               </section>
             );
           }

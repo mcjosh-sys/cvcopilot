@@ -3,6 +3,7 @@
 import { AISuggestion } from "@/features/ai/prompts/suggestion.prompt";
 import { Step } from "@/features/editor/types/editor-resume.type";
 import { cn } from "@/lib/utils";
+import { skillGroups } from "@/lib/skill-categories";
 
 // ---------------------------------------------------------------------------
 // Word-level LCS diff
@@ -65,7 +66,7 @@ function stripHtml(html?: string): string {
 // Extract a flat, human-readable text string from any Step
 // ---------------------------------------------------------------------------
 
-function extractStepText(step: Step): string {
+export function extractStepText(step: Step): string {
   const data = step.data as Record<string, unknown> | undefined;
   if (!data) return "";
 
@@ -98,9 +99,13 @@ function extractStepText(step: Step): string {
       break;
     }
     case "skills": {
-      const skills = (data.skills as Record<string, unknown>[]) ?? [];
-      const names = skills.map((s) => s.name as string).filter(Boolean);
-      if (names.length) lines.push(names.join(", "));
+      const skills = ((data.skills as { name?: string; category?: string }[]) ?? []).filter(
+        (s) => s.name,
+      );
+      for (const group of skillGroups(skills)) {
+        const names = group.skills.map((s) => s.name).join(", ");
+        lines.push(group.heading ? `${group.heading}: ${names}` : names);
+      }
       break;
     }
     case "projects": {

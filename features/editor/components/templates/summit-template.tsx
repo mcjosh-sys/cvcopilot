@@ -6,6 +6,7 @@ import {
   location,
   type ResumeTemplateRendererProps,
 } from "./shared";
+import { skillGroups } from "@/lib/skill-categories";
 
 export function SummitTemplate({
   template,
@@ -165,9 +166,14 @@ export function SummitTemplate({
                 <p className="text-[11px] font-bold uppercase tracking-widest text-neutral-500">
                   Skills
                 </p>
-                <p className="text-xs text-neutral-600 font-medium">
-                  {data.skills.map((s) => s.name).join(", ")}
-                </p>
+                {skillGroups(data.skills).map((group) => (
+                  <p key={group.category} className="text-xs text-neutral-600 font-medium">
+                    {group.heading && (
+                      <span className="font-bold text-neutral-700">{group.heading}: </span>
+                    )}
+                    {group.skills.map((s) => s.name).join(", ")}
+                  </p>
+                ))}
               </section>
             );
           }

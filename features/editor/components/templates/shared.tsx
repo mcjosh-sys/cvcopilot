@@ -3,7 +3,9 @@ import {
   isSerializedRichText,
 } from "@/components/editor/utils/rich-text-conversions";
 import { sanitizeRichHtml } from "@/lib/sanitize-html";
+import { skillGroups } from "@/lib/skill-categories";
 import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
 import { ResumeTemplate } from "../../resource/templates";
 
 // ---------- Data Types ----------
@@ -235,6 +237,38 @@ export function SectionTitle({
       >
         {label}
       </p>
+    </div>
+  );
+}
+
+/**
+ * Shows a skills list once per category. When every skill has the same
+ * category, it renders `children(skills)` alone, exactly as before. With more
+ * than one, each group gets a small heading styled by `headingClassName`.
+ */
+export function SkillGroups({
+  skills,
+  headingClassName,
+  className = "space-y-1.5",
+  groupClassName = "space-y-1",
+  children,
+}: {
+  skills: ResumeSkill[];
+  headingClassName: string;
+  className?: string;
+  groupClassName?: string;
+  children: (skills: ResumeSkill[]) => ReactNode;
+}) {
+  const groups = skillGroups(skills);
+  if (groups.length <= 1) return <>{children(skills)}</>;
+  return (
+    <div className={className}>
+      {groups.map((group) => (
+        <div key={group.category} className={groupClassName}>
+          <p className={headingClassName}>{group.heading}</p>
+          {children(group.skills)}
+        </div>
+      ))}
     </div>
   );
 }

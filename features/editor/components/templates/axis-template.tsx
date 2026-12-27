@@ -4,8 +4,10 @@ import {
   dateRange,
   formatDate,
   location,
+  SkillGroups,
   type ResumeTemplateRendererProps,
 } from "./shared";
+import { skillGroups } from "@/lib/skill-categories";
 
 function GallegoSectionTitle({
   label,
@@ -76,17 +78,24 @@ export function AxisTemplate({ template, data }: ResumeTemplateRendererProps) {
         if (section.id === "skills" && data.skills.length > 0) {
           return (
             <section key="skills" className="space-y-1.5">
-              <GallegoSectionTitle label="Technical Skills" accent={accentBg} />
-              <div className="flex flex-wrap gap-1.5">
-                {data.skills.map((skill, i) => (
-                  <span
-                    key={i}
-                    className="rounded border border-neutral-300 px-2 py-0.5 text-xs text-neutral-700"
-                  >
-                    {skill.name}
-                  </span>
-                ))}
-              </div>
+              <GallegoSectionTitle
+                label={skillGroups(data.skills).length > 1 ? "Skills" : "Technical Skills"}
+                accent={accentBg}
+              />
+              <SkillGroups skills={data.skills} headingClassName="text-[11px] font-semibold text-neutral-600">
+                {(skills) => (
+                  <div className="flex flex-wrap gap-1.5">
+                    {skills.map((skill, i) => (
+                      <span
+                        key={i}
+                        className="rounded border border-neutral-300 px-2 py-0.5 text-xs text-neutral-700"
+                      >
+                        {skill.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </SkillGroups>
             </section>
           );
         }

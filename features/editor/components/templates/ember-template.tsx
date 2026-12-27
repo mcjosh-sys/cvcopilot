@@ -5,6 +5,7 @@ import {
   dateRange,
   formatDate,
   location,
+  SkillGroups,
   type ResumeTemplateRendererProps,
 } from "./shared";
 
@@ -127,16 +128,20 @@ export function EmberTemplate({ template, data }: ResumeTemplateRendererProps) {
           return (
             <section key="skills" className="space-y-2">
               <SectionTitle label="Skills" accent={template.accent} dark />
-              <div className="flex flex-wrap gap-1.5">
-                {data.skills.map((skill, i) => (
-                  <span
-                    key={i}
-                    className="rounded-full border border-neutral-800 px-2 py-0.5 text-xs text-neutral-700 print:border-neutral-300"
-                  >
-                    {skill.name}
-                  </span>
-                ))}
-              </div>
+              <SkillGroups skills={data.skills} headingClassName="text-[11px] font-medium text-neutral-500">
+                {(skills) => (
+                  <div className="flex flex-wrap gap-1.5">
+                    {skills.map((skill, i) => (
+                      <span
+                        key={i}
+                        className="rounded-full border border-neutral-800 px-2 py-0.5 text-xs text-neutral-700 print:border-neutral-300"
+                      >
+                        {skill.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </SkillGroups>
             </section>
           );
         }

@@ -6,6 +6,7 @@ import { normalizeString } from "@/lib/utils";
 import { ExtractStepData } from "@/types";
 import { Step } from "../types/editor-resume.type";
 import { entriesToHTML, extractListItems, isBullet } from "./bullet-helpers";
+import { keepSkillCategories } from "@/lib/skill-categories";
 
 export async function applySuggestion(suggestion: AISuggestion, steps: Step[]) {
   let isUpdated = false;
@@ -94,16 +95,20 @@ function applySkillSuggestion(
   }>,
   skills: NonNullable<ExtractStepData<"skills">>["skills"],
 ) {
-  const skill = suggestion.suggested;
   const validIndex = getValidIndex(suggestion.subIndex, skills.length);
   switch (suggestion.type) {
-    case "insert":
+    case "insert": {
+      const [skill] = keepSkillCategories(skills, [suggestion.suggested]);
       skills.splice(validIndex, 0, { ...skill, order: validIndex });
       break;
-    case "replace":
+    }
+    case "replace": {
       if (validIndex >= skills.length) return null;
+      // The same skill (by name) keeps its category; a different one gets the AI's.
+      const [skill] = keepSkillCategories([skills[validIndex]], [suggestion.suggested]);
       skills[validIndex] = { ...skill, order: validIndex };
       break;
+    }
     case "delete":
       if (validIndex >= skills.length) return null;
       skills.splice(validIndex, 1);

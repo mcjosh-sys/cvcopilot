@@ -7,6 +7,18 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  SKILL_CATEGORIES,
+  SKILL_CATEGORY_LABELS,
+  skillCategory,
+} from "@/lib/skill-categories";
 import { cn } from "@/lib/utils";
 import { skillSchema, SkillValues } from "@/lib/validation";
 import {
@@ -92,6 +104,31 @@ function StarRating({
   );
 }
 
+function CategorySelect({
+  value,
+  onChange,
+  index,
+}: {
+  value?: string | null;
+  onChange: (v: string) => void;
+  index: number;
+}) {
+  return (
+    <Select value={skillCategory(value)} onValueChange={onChange}>
+      <SelectTrigger className="w-28" aria-label={`Category of skill ${index + 1}`}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {SKILL_CATEGORIES.map((category) => (
+          <SelectItem key={category} value={category}>
+            {SKILL_CATEGORY_LABELS[category]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function SkillsFormFields({ data, onChange }: FormCompProps<"skills">) {
   const values = { skills: (data?.skills as any) ?? [] };
   const form = useForm<SkillValues>({
@@ -166,7 +203,9 @@ function SkillsFormFields({ data, onChange }: FormCompProps<"skills">) {
           <Button
             type="button"
             variant="outline"
-            onClick={() => append({ name: "", level: "INTERMEDIATE" })}
+            onClick={() =>
+              append({ name: "", level: "INTERMEDIATE", category: "TECHNICAL" })
+            }
           >
             <Plus className="size-4" />
             Add skill
@@ -202,7 +241,7 @@ function SkillRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "flex items-center gap-2",
+        "flex flex-wrap items-center gap-2",
         isDragging && "relative z-50 opacity-80",
       )}
     >
@@ -216,7 +255,7 @@ function SkillRow({
         control={form.control}
         name={`skills.${index}.name`}
         render={({ field }) => (
-          <FormItem className="flex-1">
+          <FormItem className="min-w-40 flex-1">
             <FormControl>
               <Input {...field} placeholder="e.g. TypeScript" />
             </FormControl>
@@ -224,30 +263,48 @@ function SkillRow({
           </FormItem>
         )}
       />
-      <FormField
-        control={form.control}
-        name={`skills.${index}.level`}
-        render={({ field }) => (
-          <FormItem>
-            <FormControl>
-              <StarRating
-                value={field.value ?? "INTERMEDIATE"}
-                onChange={field.onChange}
-              />
-            </FormControl>
-          </FormItem>
-        )}
-      />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="shrink-0 text-muted-foreground hover:text-destructive"
-        aria-label={`Remove skill ${index + 1}`}
-        onClick={() => remove(index)}
-      >
-        <X className="size-4" />
-      </Button>
+      {/* Wraps under the name when the panel is narrow. */}
+      <div className="ms-auto flex items-center gap-2">
+        <FormField
+          control={form.control}
+          name={`skills.${index}.category`}
+          render={({ field }) => (
+            <FormItem>
+              <FormControl>
+                <CategorySelect
+                  value={field.value}
+                  onChange={field.onChange}
+                  index={index}
+                />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name={`skills.${index}.level`}
+          render={({ field }) => (
+            <FormItem>
+              <FormControl>
+                <StarRating
+                  value={field.value ?? "INTERMEDIATE"}
+                  onChange={field.onChange}
+                />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="shrink-0 text-muted-foreground hover:text-destructive"
+          aria-label={`Remove skill ${index + 1}`}
+          onClick={() => remove(index)}
+        >
+          <X className="size-4" />
+        </Button>
+      </div>
     </div>
   );
 }

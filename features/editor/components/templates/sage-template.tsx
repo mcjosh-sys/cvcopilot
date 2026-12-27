@@ -4,6 +4,7 @@ import {
   dateRange,
   formatDate,
   location,
+  SkillGroups,
   type ResumeTemplateRendererProps,
 } from "./shared";
 
@@ -42,16 +43,20 @@ export function SageTemplate({ template, data }: ResumeTemplateRendererProps) {
       return (
         <div key="skills" className="space-y-1.5">
           <SectionTitle label="Skills" accent={template.accent} minimal />
-          <div className="flex flex-wrap gap-1">
-            {data.skills.map((skill, i) => (
-              <span
-                key={i}
-                className="rounded-full bg-muted px-2 py-0.5 text-xs"
-              >
-                {skill.name}
-              </span>
-            ))}
-          </div>
+          <SkillGroups skills={data.skills} headingClassName="text-[11px] font-medium text-muted-foreground">
+            {(skills) => (
+              <div className="flex flex-wrap gap-1">
+                {skills.map((skill, i) => (
+                  <span
+                    key={i}
+                    className="rounded-full bg-muted px-2 py-0.5 text-xs"
+                  >
+                    {skill.name}
+                  </span>
+                ))}
+              </div>
+            )}
+          </SkillGroups>
         </div>
       );
     }

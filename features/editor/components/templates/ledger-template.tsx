@@ -3,6 +3,7 @@ import {
   dateRange,
   formatDate,
   location,
+  SkillGroups,
   type ResumeTemplateRendererProps,
 } from "./shared";
 
@@ -143,13 +144,17 @@ export function LedgerTemplate({
           if (section.id === "skills" && data.skills.length > 0) {
             return (
               <SectionRow key="skills" label="Skills">
-                <div className="space-y-0.5">
-                  {data.skills.map((skill, i) => (
-                    <p key={i} className="text-xs text-neutral-700">
-                      • {skill.name}
-                    </p>
-                  ))}
-                </div>
+                <SkillGroups skills={data.skills} headingClassName="text-[11px] font-semibold text-neutral-800">
+                  {(skills) => (
+                    <div className="space-y-0.5">
+                      {skills.map((skill, i) => (
+                        <p key={i} className="text-xs text-neutral-700">
+                          • {skill.name}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </SkillGroups>
               </SectionRow>
             );
           }

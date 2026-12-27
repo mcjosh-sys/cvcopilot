@@ -3,6 +3,7 @@ import {
   RichText,
   dateRange,
   location,
+  SkillGroups,
   type ResumeTemplateRendererProps,
 } from "./shared";
 
@@ -149,15 +150,19 @@ export function BannerTemplate({
                 return (
                   <div key="skills" className="space-y-1.5">
                     <SidebarHeading label="Skills" />
-                    {data.skills.map((skill, i) => (
-                      <p
-                        key={i}
-                        className="text-xs text-white flex items-start gap-1.5"
-                      >
-                        <span className="mt-0.5 h-1.5 w-1.5 rounded-sm bg-white opacity-70 shrink-0" />
-                        {skill.name}
-                      </p>
-                    ))}
+                    <SkillGroups skills={data.skills} headingClassName="text-[10px] font-semibold uppercase tracking-wide text-white/70">
+                      {(skills) =>
+                        skills.map((skill, i) => (
+                          <p
+                            key={i}
+                            className="text-xs text-white flex items-start gap-1.5"
+                          >
+                            <span className="mt-0.5 h-1.5 w-1.5 rounded-sm bg-white opacity-70 shrink-0" />
+                            {skill.name}
+                          </p>
+                        ))
+                      }
+                    </SkillGroups>
                   </div>
                 );
               }

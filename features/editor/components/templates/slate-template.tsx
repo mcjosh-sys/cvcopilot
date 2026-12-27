@@ -5,6 +5,7 @@ import {
   location,
   type ResumeTemplateRendererProps,
 } from "./shared";
+import { skillGroups } from "@/lib/skill-categories";
 
 export function SlateTemplate({ template, data }: ResumeTemplateRendererProps) {
   const fullName = [data.firstName, data.lastName].filter(Boolean).join(" ");
@@ -116,9 +117,12 @@ export function SlateTemplate({ template, data }: ResumeTemplateRendererProps) {
               <p className="text-xs font-bold uppercase tracking-widest border-b border-neutral-300 pb-0.5 mb-1.5">
                 Skills
               </p>
-              <p className="text-xs text-neutral-700">
-                {data.skills.map((s) => s.name).join(" · ")}
-              </p>
+              {skillGroups(data.skills).map((group) => (
+                <p key={group.category} className="text-xs text-neutral-700">
+                  {group.heading && <span className="font-semibold">{group.heading}: </span>}
+                  {group.skills.map((s) => s.name).join(" · ")}
+                </p>
+              ))}
             </section>
           );
         }

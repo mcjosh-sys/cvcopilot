@@ -5,6 +5,7 @@ import {
   dateRange,
   formatDate,
   location,
+  SkillGroups,
   type ResumeTemplateRendererProps,
 } from "./shared";
 
@@ -249,19 +250,23 @@ export function VanguardTemplate({
                   textColor={textColor}
                   accentColor={accentColor}
                 />
-                <div className="flex flex-wrap gap-2">
-                  {data.skills.map((skill, i) => (
-                    <span
-                      key={i}
-                      className={cn(
-                        "bg-white border border-neutral-200 border-b-2 px-3 py-1 font-bold text-[11px] text-neutral-800 rounded-sm shadow-sm hover:translate-y-[-0.5px] transition-transform",
-                        `border-b-${textColor.split("-")[1]}-${textColor.split("-")[2] || "500"}`,
-                      )}
-                    >
-                      {skill.name}
-                    </span>
-                  ))}
-                </div>
+                <SkillGroups skills={data.skills} headingClassName="text-[11px] font-bold text-neutral-600">
+                  {(skills) => (
+                    <div className="flex flex-wrap gap-2">
+                      {skills.map((skill, i) => (
+                        <span
+                          key={i}
+                          className={cn(
+                            "bg-white border border-neutral-200 border-b-2 px-3 py-1 font-bold text-[11px] text-neutral-800 rounded-sm shadow-sm hover:translate-y-[-0.5px] transition-transform",
+                            `border-b-${textColor.split("-")[1]}-${textColor.split("-")[2] || "500"}`,
+                          )}
+                        >
+                          {skill.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </SkillGroups>
               </section>
             );
           }
