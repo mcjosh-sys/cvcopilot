@@ -4,6 +4,7 @@ import {
   SectionTitle,
   dateRange,
   location,
+  SkillGroups,
   type ResumeTemplateRendererProps,
 } from "./shared";
 
@@ -90,16 +91,20 @@ export function AuroraTemplate({
           return (
             <section key="skills" className="space-y-2">
               <SectionTitle label="Skills" accent={template.accent} />
-              <div className="flex flex-wrap gap-1.5">
-                {data.skills.map((skill, i) => (
-                  <span
-                    key={i}
-                    className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground"
-                  >
-                    {skill.name}
-                  </span>
-                ))}
-              </div>
+              <SkillGroups skills={data.skills} headingClassName="text-[11px] font-medium text-muted-foreground">
+                {(skills) => (
+                  <div className="flex flex-wrap gap-1.5">
+                    {skills.map((skill, i) => (
+                      <span
+                        key={i}
+                        className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground"
+                      >
+                        {skill.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </SkillGroups>
             </section>
           );
         }

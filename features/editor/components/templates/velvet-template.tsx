@@ -4,6 +4,7 @@ import {
   dateRange,
   formatDate,
   location,
+  SkillGroups,
   type ResumeTemplateRendererProps,
 } from "./shared";
 
@@ -136,13 +137,17 @@ export function VelvetTemplate({
           return (
             <section key="skills" className="space-y-2">
               <VelvetSectionTitle label="Skills" accentClass={accentClass} />
-              <div className="flex flex-wrap justify-center gap-x-4 gap-y-1">
-                {data.skills.map((skill, i) => (
-                  <span key={i} className="text-xs text-neutral-600">
-                    {skill.name}
-                  </span>
-                ))}
-              </div>
+              <SkillGroups skills={data.skills} headingClassName="text-center text-[11px] font-medium text-neutral-500">
+                {(skills) => (
+                  <div className="flex flex-wrap justify-center gap-x-4 gap-y-1">
+                    {skills.map((skill, i) => (
+                      <span key={i} className="text-xs text-neutral-600">
+                        {skill.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </SkillGroups>
             </section>
           );
         }

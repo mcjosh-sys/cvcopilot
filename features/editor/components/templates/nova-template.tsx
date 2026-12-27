@@ -4,6 +4,7 @@ import {
   dateRange,
   formatDate,
   location,
+  SkillGroups,
   type ResumeTemplateRendererProps,
 } from "./shared";
 
@@ -67,17 +68,21 @@ export function NovaTemplate({ template, data }: ResumeTemplateRendererProps) {
               <p className="text-[10px] font-semibold uppercase tracking-widest text-neutral-400">
                 Skills
               </p>
-              {data.skills.map((skill, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "h-1.5 w-1.5 rounded-full shrink-0",
-                      accentBg,
-                    )}
-                  />
-                  <span className="text-xs text-neutral-200">{skill.name}</span>
-                </div>
-              ))}
+              <SkillGroups skills={data.skills} headingClassName="text-[10px] font-medium text-neutral-300">
+                {(skills) =>
+                  skills.map((skill, i) => (
+                    <div key={i} className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full shrink-0",
+                          accentBg,
+                        )}
+                      />
+                      <span className="text-xs text-neutral-200">{skill.name}</span>
+                    </div>
+                  ))
+                }
+              </SkillGroups>
             </div>
           )}
 

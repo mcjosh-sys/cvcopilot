@@ -237,6 +237,20 @@ describe("saveResume", () => {
     expect(db.lists.sections.map((s) => s.otherFieldId).filter(Boolean)).toEqual(["field_1"]);
   });
 
+  test("changing only a skill's category rewrites the skills list", async () => {
+    await saveResume(
+      await editorPayload((steps) => {
+        const skills = step(steps, "skills").data!.skills;
+        skills[1] = { ...skills[1], category: "OTHER" };
+      }),
+    );
+    expect(db.log).toEqual(["resume.updateMany", "skills.deleteMany", "skills.createMany"]);
+    expect(db.lists.skills.map((s) => [s.name, s.category])).toEqual([
+      ["React", "TECHNICAL"],
+      ["Mentoring", "OTHER"],
+    ]);
+  });
+
   test("a link sent with another resume's id is stored under this resume", async () => {
     const payload = await editorPayload();
     payload.links = [{ name: "Site", url: "https://a.example", resumeId: "resume_2" } as never];

@@ -4,6 +4,7 @@ import {
   dateRange,
   formatDate,
   location,
+  SkillGroups,
   type ResumeTemplateRendererProps,
 } from "./shared";
 
@@ -114,19 +115,23 @@ export function FocalTemplate({ template, data }: ResumeTemplateRendererProps) {
               return (
                 <section key="skills" className="space-y-1.5">
                   <CrestSectionLabel label="Skills" accent={accentBg} />
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {data.skills.map((skill, i) => (
-                      <span
-                        key={i}
-                        className={cn(
-                          "rounded-full border px-2 py-0.5 text-[10px] text-neutral-600",
-                          accentBg.replace(/bg-([a-z]+)-\d+/, "border-$1-200"),
-                        )}
-                      >
-                        {skill.name}
-                      </span>
-                    ))}
-                  </div>
+                  <SkillGroups skills={data.skills} headingClassName="text-[10px] font-semibold text-neutral-500">
+                    {(skills) => (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {skills.map((skill, i) => (
+                          <span
+                            key={i}
+                            className={cn(
+                              "rounded-full border px-2 py-0.5 text-[10px] text-neutral-600",
+                              accentBg.replace(/bg-([a-z]+)-\d+/, "border-$1-200"),
+                            )}
+                          >
+                            {skill.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </SkillGroups>
                 </section>
               );
             }

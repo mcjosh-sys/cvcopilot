@@ -11,17 +11,28 @@ import { stepsToAIResume } from "@/features/editor/helpers/resume-helpers";
 import { Step } from "@/features/editor/types/editor-resume.type";
 import { unwrapLimited } from "@/lib/action-result";
 import { AppError } from "@/lib/errors";
+import { keepSkillCategories } from "@/lib/skill-categories";
 import { useAISuggestionStore } from "@/store/ai-suggestions.store";
 import { useState } from "react";
 import { useAlertErrors } from "./use-alert-error";
 
 type Status = "idle" | "rewriting" | "suggesting";
 
-function merge(steps: Step[], data: AIResume) {
-  return steps.map((step) => ({
-    ...step,
-    data: data.find((s) => s.id === step.id)?.content ?? step.data,
-  }));
+/**
+ * Puts the sections the AI rewrote into the steps. Skills the resume already
+ * had keep their category (see keepSkillCategories).
+ */
+export function mergeAIResult(steps: Step[], data: AIResume) {
+  return steps.map((step) => {
+    const content = data.find((s) => s.id === step.id)?.content;
+    if (step.id === "skills" && content && Array.isArray(content.skills)) {
+      return {
+        ...step,
+        data: { ...content, skills: keepSkillCategories(step.data?.skills ?? [], content.skills) },
+      };
+    }
+    return { ...step, data: content ?? step.data };
+  });
 }
 
 export function useResumeAI({ steps }: { steps: Step[] }) {
@@ -45,7 +56,7 @@ export function useResumeAI({ steps }: { steps: Step[] }) {
           stepsToAIResume(steps.filter((s) => s.enabled && s.id !== "header")),
         ),
       );
-      return merge(steps, response);
+      return mergeAIResult(steps, response);
     } catch (error) {
       const err =
         error instanceof AppError
@@ -67,7 +78,7 @@ export function useResumeAI({ steps }: { steps: Step[] }) {
           stepsToAIResume(steps.filter((s) => s.enabled && s.id !== "header")),
         ),
       );
-      return merge(steps, response);
+      return mergeAIResult(steps, response);
     } catch (error) {
       const err =
         error instanceof AppError

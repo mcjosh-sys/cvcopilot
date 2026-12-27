@@ -4,6 +4,7 @@ import {
   dateRange,
   formatDate,
   location,
+  SkillGroups,
   type ResumeTemplateRendererProps,
 } from "./shared";
 
@@ -114,20 +115,24 @@ export function PrismTemplate({ template, data }: ResumeTemplateRendererProps) {
                 <p className="text-xs font-bold uppercase tracking-widest text-neutral-500">
                   Skills
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {data.skills.map((skill, i) => (
-                    <span
-                      key={i}
-                      className={cn(
-                        "rounded px-2 py-0.5 text-xs font-medium text-white",
-                        accentClass,
-                        "opacity-80",
-                      )}
-                    >
-                      {skill.name}
-                    </span>
-                  ))}
-                </div>
+                <SkillGroups skills={data.skills} headingClassName="text-[11px] font-semibold text-neutral-500">
+                  {(skills) => (
+                    <div className="flex flex-wrap gap-1.5">
+                      {skills.map((skill, i) => (
+                        <span
+                          key={i}
+                          className={cn(
+                            "rounded px-2 py-0.5 text-xs font-medium text-white",
+                            accentClass,
+                            "opacity-80",
+                          )}
+                        >
+                          {skill.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </SkillGroups>
               </section>
             );
           }

@@ -3,6 +3,7 @@ import {
   RichText,
   dateRange,
   location,
+  SkillGroups,
   type ResumeTemplateRendererProps,
 } from "./shared";
 
@@ -135,16 +136,20 @@ export function CanvasTemplate({
             return (
               <div key="skills">
                 <MercadoSidebarHeading label="Expertise" />
-                <div className="flex flex-wrap gap-1">
-                  {data.skills.map((skill, i) => (
-                    <span
-                      key={i}
-                      className="rounded border border-white border-opacity-30 px-1.5 py-0.5 text-[10px] text-white"
-                    >
-                      {skill.name}
-                    </span>
-                  ))}
-                </div>
+                <SkillGroups skills={data.skills} headingClassName="text-[10px] font-semibold uppercase tracking-wide text-white/70">
+                  {(skills) => (
+                    <div className="flex flex-wrap gap-1">
+                      {skills.map((skill, i) => (
+                        <span
+                          key={i}
+                          className="rounded border border-white border-opacity-30 px-1.5 py-0.5 text-[10px] text-white"
+                        >
+                          {skill.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </SkillGroups>
               </div>
             );
           }
