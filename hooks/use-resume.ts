@@ -6,7 +6,7 @@ import { AddStepInput, Step } from "@/features/editor/types/editor-resume.type";
 import { getResume } from "@/features/resume/actions/resume.actions";
 import { AppError } from "@/lib/errors";
 import { createId } from "@paralleldrive/cuid2";
-import { isEqual } from "lodash";
+import isEqual from "lodash/isEqual";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAutoSaveResume } from "./use-auto-save-resume";
 import { useHistory } from "./use-history";
@@ -107,10 +107,11 @@ export const useResume = ({
     onPhotoSaved: syncSavedPhoto,
   });
 
-  useEffect(() => {
-    if (error || meta.error || savedResumeId === meta.currentResumeId) return;
+  // Follow the id auto-save gives a new resume. Adjusted while rendering, as
+  // React suggests for state that follows other values, not in an effect.
+  if (!error && !meta.error && savedResumeId !== meta.currentResumeId) {
     setMeta((prev) => ({ ...prev, currentResumeId: savedResumeId }));
-  }, [savedResumeId, meta.currentResumeId, error, meta.error]);
+  }
 
   useUnloadWarning(hasUnsavedChanges || isSaving);
 
@@ -194,15 +195,13 @@ export const useResume = ({
 
   const updateSection = useCallback(
     (step: Pick<Step, "id" | "data">) => {
-      let changed = false;
-      pushHistory((current) => {
+      const changed = pushHistory((current) => {
         const nextSteps = current.steps.map((s) =>
           s.id === step.id ? { ...s, data: step.data as any } : s,
         );
         if (isEqual(current.steps, nextSteps)) {
           return current;
         }
-        changed = true;
         return {
           ...current,
           steps: nextSteps,
@@ -217,13 +216,11 @@ export const useResume = ({
 
   const setSteps = useCallback(
     (updater: Step[] | ((prev: Step[]) => Step[])) => {
-      let changed = false;
-      pushHistory((current) => {
+      const changed = pushHistory((current) => {
         const nextSteps = typeof updater === "function" ? updater(current.steps) : updater;
         if (isEqual(current.steps, nextSteps)) {
           return current;
         }
-        changed = true;
         return {
           ...current,
           steps: nextSteps,
@@ -261,13 +258,11 @@ export const useResume = ({
   const removeSection = useCallback(
     (stepId: string) => {
       if (!stepId.startsWith("other-field-")) return;
-      let changed = false;
-      pushHistory((current) => {
+      const changed = pushHistory((current) => {
         const nextSteps = current.steps.filter((s) => s.id !== stepId);
         if (current.steps.length === nextSteps.length) {
           return current;
         }
-        changed = true;
         return {
           ...current,
           steps: nextSteps,
@@ -282,12 +277,10 @@ export const useResume = ({
 
   const setTemplate = useCallback(
     (template: string) => {
-      let changed = false;
-      pushHistory((current) => {
+      const changed = pushHistory((current) => {
         if (current.metadata.template === template) {
           return current;
         }
-        changed = true;
         return {
           ...current,
           metadata: { ...current.metadata, template },
@@ -302,12 +295,10 @@ export const useResume = ({
 
   const setColorHex = useCallback(
     (colorHex: string) => {
-      let changed = false;
-      pushHistory((current) => {
+      const changed = pushHistory((current) => {
         if (current.metadata.colorHex === colorHex) {
           return current;
         }
-        changed = true;
         return {
           ...current,
           metadata: { ...current.metadata, colorHex },
@@ -322,13 +313,11 @@ export const useResume = ({
 
   const updateResumeMetadata = useCallback(
     (data: Partial<ResumeMetadata>) => {
-      let changed = false;
-      pushHistory((current) => {
+      const changed = pushHistory((current) => {
         const nextMetadata = { ...current.metadata, ...data };
         if (isEqual(current.metadata, nextMetadata)) {
           return current;
         }
-        changed = true;
         return {
           ...current,
           metadata: nextMetadata,

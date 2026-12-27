@@ -4,7 +4,7 @@ import { compileResume } from "@/features/editor/helpers/resume-helpers";
 import { Step } from "@/features/editor/types/editor-resume.type";
 import { saveResume } from "@/features/resume/actions/resume.actions";
 import { AppError } from "@/lib/errors";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import useSimpleDebounce from "./use-simple-debounce";
 import { useStateUpdater } from "./use-state-updater";
@@ -57,17 +57,18 @@ export const useAutoSaveResume = ({
 
   // Refs so that the memoized `save` callback always reads the latest values
   // without needing them as deps (which would recreate `save` too often).
+  // A layout effect updates them after each render, before any passive
+  // effect or event handler can read them.
   const debouncedChangeIdRef = useRef(debouncedChangeId);
-  debouncedChangeIdRef.current = debouncedChangeId;
-
   const stateRef = useRef(state);
-  stateRef.current = state;
-
   const stepsRef = useRef(steps);
-  stepsRef.current = steps;
-
   const resumePayloadRef = useRef({ template, colorHex, jobDescription, atsScore });
-  resumePayloadRef.current = { template, colorHex, jobDescription, atsScore };
+  useLayoutEffect(() => {
+    debouncedChangeIdRef.current = debouncedChangeId;
+    stateRef.current = state;
+    stepsRef.current = steps;
+    resumePayloadRef.current = { template, colorHex, jobDescription, atsScore };
+  });
 
   // The newest change, before the debounce. `flush` saves up to this one.
   // Declared before the effects below that read it, so it's current for them.

@@ -50,11 +50,20 @@ export function useHistory<T>(initialValue: T): HistoryState<T> {
   const pastRef = useRef<T[]>([]);
   const futureRef = useRef<T[]>([]);
   const presentRef = useRef<T>(initialValue);
-  const [present, setPresent] = useState<T>(initialValue);
+  const [snapshot, setSnapshot] = useState({
+    present: initialValue,
+    canUndo: false,
+    canRedo: false,
+  });
 
+  /** Makes `value` the present one. Call it after updating the stacks. */
   const commit = useCallback((value: T) => {
     presentRef.current = value;
-    setPresent(value);
+    setSnapshot({
+      present: value,
+      canUndo: pastRef.current.length > 0,
+      canRedo: futureRef.current.length > 0,
+    });
   }, []);
 
   const push = useCallback(
@@ -108,13 +117,13 @@ export function useHistory<T>(initialValue: T): HistoryState<T> {
   );
 
   return {
-    present,
+    present: snapshot.present,
     push,
     replace,
     undo,
     redo,
-    canUndo: pastRef.current.length > 0,
-    canRedo: futureRef.current.length > 0,
+    canUndo: snapshot.canUndo,
+    canRedo: snapshot.canRedo,
     reset,
   };
 }

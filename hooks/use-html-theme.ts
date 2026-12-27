@@ -1,26 +1,17 @@
-"use client"
+"use client";
 
-import React from "react";
+import { useSyncExternalStore } from "react";
 
-export function useHtmlTheme() {
-    const [theme, setTheme] = React.useState<'light' | 'dark'>('light');
+function subscribe(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
 
-    React.useEffect(() => {
-        const root = document.documentElement;
+const getTheme = () =>
+  document.documentElement.classList.contains("dark") ? "dark" : "light";
 
-        const getTheme = () =>
-            root.classList.contains("dark") ? "dark" : "light";
-
-        setTheme(getTheme());
-
-        const observer = new MutationObserver(() => {
-            setTheme(getTheme());
-        });
-
-        observer.observe(root, { attributeFilter: ["class"] });
-
-        return () => observer.disconnect();
-    }, []);
-
-    return theme;
+/** The theme on <html> ("dark" class or not), following changes. Light on the server. */
+export function useHtmlTheme(): "light" | "dark" {
+  return useSyncExternalStore(subscribe, getTheme, () => "light");
 }
