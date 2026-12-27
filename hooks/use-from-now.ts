@@ -1,20 +1,44 @@
-import { isValidDate } from "@/lib/utils";
-import moment from "moment";
-import { useEffect, useState } from "react";
+import { formatFromNow } from "@/lib/relative-time";
+import { useSyncExternalStore } from "react";
 
-function getFromNow(date: any) {
-  if (!isValidDate(date)) return "";
-  return moment(date).fromNow();
+/** How often relative times refresh. They're shown to the minute. */
+const TICK_MS = 30_000;
+
+// One clock for every relative time on the page: a single timer, running
+// only while something shows a time.
+let now = Date.now();
+let timer: ReturnType<typeof setInterval> | undefined;
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (!timer) {
+    now = Date.now();
+    timer = setInterval(() => {
+      now = Date.now();
+      listeners.forEach((notify) => notify());
+    }, TICK_MS);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  };
 }
 
-export function useFromNow(date: any) {
-  const [fromNow, setFromNow] = useState(getFromNow(date));
-  useEffect(() => {
-    if (!isValidDate(date)) return;
-    const interval = setInterval(() => {
-      setFromNow(getFromNow(date));
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [date]);
-  return fromNow;
+/**
+ * "5 minutes ago" for a date, refreshed every 30 seconds. Empty while the
+ * server renders and for an invalid date, so the server and browser clocks
+ * never disagree during hydration.
+ */
+export function useFromNow(date: Date | string | number | null | undefined): string {
+  const current = useSyncExternalStore(
+    subscribe,
+    () => now,
+    () => null,
+  );
+  if (current === null || date === null || date === undefined || date === "") return "";
+  return formatFromNow(date, current);
 }

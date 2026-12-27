@@ -73,9 +73,7 @@ function scheduleBrowserClose() {
 
     closingPromise = (async () => {
       try {
-        console.log("Closing browser...");
         await b.close();
-        console.log("Browser closed");
       } finally {
         closingPromise = null;
         closingTimeout = null;
@@ -85,8 +83,6 @@ function scheduleBrowserClose() {
 }
 
 export async function getBrowser(): Promise<Browser> {
-  console.log("Getting browser...");
-  const t = Date.now();
   if (closingPromise) {
     await closingPromise;
   }
@@ -96,6 +92,5 @@ export async function getBrowser(): Promise<Browser> {
   const instance = await launchBrowser();
   scheduleBrowserClose();
 
-  console.log("Browser ready in", Date.now() - t, "ms");
   return instance;
 }

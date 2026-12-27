@@ -5,10 +5,10 @@ import { Page } from "puppeteer-core";
 import { getBrowser } from "./browser.action";
 
 // Server-only, not a server action: route handlers call it after their own
-// checks. The HTML it renders can come from the browser (the editor sends its
-// live preview), so the page may load nothing but photos and inline data.
+// checks. The HTML is rendered from a saved resume but holds the user's text
+// and photo URL, so the page may load nothing but photos and inline data.
 
-const PHOTO_HOSTS = ["utfs.io", "i.pravatar.cc"];
+const PHOTO_HOSTS = ["utfs.io"];
 
 /** How long to wait for photos before printing without them. */
 const IMAGE_WAIT_MS = 15_000;
@@ -47,13 +47,12 @@ export async function preparePdfPage(page: Page): Promise<void> {
 }
 
 export async function generatePdf(html: string, noMargins: boolean) {
-  console.log("Generating PDF...");
+  const started = Date.now();
   const browser = await getBrowser();
+  const browserMs = Date.now() - started;
   let page: Page | null = null;
 
   try {
-    const t = Date.now();
-
     page = await browser.newPage();
     await preparePdfPage(page);
 
@@ -84,7 +83,9 @@ export async function generatePdf(html: string, noMargins: boolean) {
       printBackground: true,
     });
 
-    console.log("PDF generated in", Date.now() - t, "ms");
+    console.info(
+      `[pdf] Generated in ${Date.now() - started} ms (browser ready in ${browserMs} ms)`,
+    );
 
     return new Blob([pdfBuffer.buffer as ArrayBuffer], {
       type: "application/pdf",

@@ -15,7 +15,7 @@ import { useAISuggestionStore } from "@/store/ai-suggestions.store";
 import { useState } from "react";
 import { useAlertErrors } from "./use-alert-error";
 
-type Status = "idle" | "rewriting" | "suggesting" | "error";
+type Status = "idle" | "rewriting" | "suggesting";
 
 function merge(steps: Step[], data: AIResume) {
   return steps.map((step) => ({
@@ -52,8 +52,6 @@ export function useResumeAI({ steps }: { steps: Step[] }) {
           ? error
           : new AppError("Failed to rewrite resume");
       setError(err);
-      setStatus("error");
-      console.log(err);
     } finally {
       setStatus("idle");
     }
@@ -76,8 +74,6 @@ export function useResumeAI({ steps }: { steps: Step[] }) {
           ? error
           : new AppError("Failed to tailor resume");
       setError(err);
-      setStatus("error");
-      console.log(err);
     } finally {
       setStatus("idle");
     }
@@ -116,8 +112,6 @@ export function useResumeAI({ steps }: { steps: Step[] }) {
           ? error
           : new AppError("Failed to get suggestions");
       setSuggestionError(err);
-      setStatus("error");
-      console.log(err);
     } finally {
       setIsSuggesting(false);
     }

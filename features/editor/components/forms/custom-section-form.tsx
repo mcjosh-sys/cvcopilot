@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { parseDateInput } from "@/lib/utils";
 import { otherFieldSchema, OtherFieldValues } from "@/lib/validation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { isEqual } from "lodash";
+import isEqual from "lodash/isEqual";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useEditorContext } from "../../contexts/editor-context";
