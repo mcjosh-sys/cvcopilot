@@ -2,10 +2,11 @@
 import { UpgradePrompt } from "@/components/upgrade-prompt";
 import { Button } from "@/components/ui/button";
 import { getCurrentPlan } from "@/features/ai/actions/usage.action";
+import { ImportCvDialog } from "@/features/import/components/import-cv-dialog";
 import { getUserResumes } from "@/features/resume/actions/resume.actions";
 import { useModal } from "@/hooks/use-modal";
 import { RESUME_LIMITS } from "@/lib/plans";
-import { Lock, Plus } from "lucide-react";
+import { FileUp, Lock, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CreateResumeModal } from "./modals/create-resume-modal";
 
@@ -14,6 +15,7 @@ export const CreateResumeCard: React.FC<{ asButton?: boolean }> = ({
 }) => {
   const modal = useModal();
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [resumeCount, setResumeCount] = useState<number | null>(null);
   const [limit, setLimit] = useState<number>(Infinity);
 
@@ -38,6 +40,14 @@ export const CreateResumeCard: React.FC<{ asButton?: boolean }> = ({
     modal.open();
   };
 
+  const handleImport = () => {
+    if (isAtLimit) {
+      setUpgradeOpen(true);
+      return;
+    }
+    setImportOpen(true);
+  };
+
   return (
     <>
       <UpgradePrompt
@@ -53,14 +63,24 @@ export const CreateResumeCard: React.FC<{ asButton?: boolean }> = ({
       />
 
       {asButton ? (
-        <Button onClick={handleClick} variant="tape">
-          {isAtLimit ? (
-            <Lock className="size-4" aria-hidden="true" />
-          ) : (
-            <Plus className="size-4" aria-hidden="true" />
-          )}
-          New resume
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={handleImport} variant="outline">
+            {isAtLimit ? (
+              <Lock className="size-4" aria-hidden="true" />
+            ) : (
+              <FileUp className="size-4" aria-hidden="true" />
+            )}
+            Import a CV
+          </Button>
+          <Button onClick={handleClick} variant="tape">
+            {isAtLimit ? (
+              <Lock className="size-4" aria-hidden="true" />
+            ) : (
+              <Plus className="size-4" aria-hidden="true" />
+            )}
+            New resume
+          </Button>
+        </div>
       ) : (
         <button
           type="button"
@@ -82,6 +102,7 @@ export const CreateResumeCard: React.FC<{ asButton?: boolean }> = ({
       )}
 
       <CreateResumeModal modal={modal} />
+      <ImportCvDialog open={importOpen} onOpenChange={setImportOpen} />
     </>
   );
 };

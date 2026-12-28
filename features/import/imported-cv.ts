@@ -377,3 +377,27 @@ export function importedCvToSteps(cv: ImportedCv, newId: () => string = createId
 
   return [...steps, ...custom];
 }
+
+const counted = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** What the import found, for the review: "3 roles", "1 school", "12 skills"… Empty parts are left out. */
+export function importSummary(cv: ImportedCv): string[] {
+  return [
+    cv.experience.length > 0 && counted(cv.experience.length, "role"),
+    cv.education.length > 0 && counted(cv.education.length, "school"),
+    cv.skills.length > 0 && counted(cv.skills.length, "skill"),
+    cv.projects.length > 0 && counted(cv.projects.length, "project"),
+    cv.certifications.length > 0 && counted(cv.certifications.length, "certification"),
+    cv.awards.length > 0 && counted(cv.awards.length, "award"),
+    cv.languages.length > 0 && counted(cv.languages.length, "language"),
+    cv.links.length > 0 && counted(cv.links.length, "link"),
+    cv.otherSections.length > 0 && counted(cv.otherSections.length, "other section"),
+  ].filter((part): part is string => Boolean(part));
+}
+
+/** A name for the new resume: the person's name, else the file's. */
+export function importedTitle(cv: ImportedCv, fileName: string): string {
+  const name = [cv.firstName, cv.lastName].filter(Boolean).join(" ");
+  const file = fileName.replace(/\.[^.]*$/, "").replace(/[_-]+/g, " ").trim();
+  return (name ? `${name} (imported)` : file || "Imported CV").slice(0, 120);
+}

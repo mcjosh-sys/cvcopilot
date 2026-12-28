@@ -18,6 +18,7 @@ enum AIFeature {
   TAILOR
   SUGGESTIONS
   BULLETS
+  IMPORT
 }
 
 enum SectionType {

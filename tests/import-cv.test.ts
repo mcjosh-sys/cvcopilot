@@ -6,7 +6,9 @@ const {
   bulletHtml,
   importedCvToSteps,
   importedDate,
+  importedTitle,
   importedUrl,
+  importSummary,
   isEmptyImport,
   normalizeImportedCv,
 } = await import("@/features/import/imported-cv");
@@ -142,6 +144,28 @@ describe("normalizeImportedCv", () => {
     expect(importedUrl("data:text/html,hi")).toBe("");
     expect(importedUrl("localhost")).toBe("");
     expect(importedUrl("HTTPS://Ada.dev/x")).toBe("HTTPS://Ada.dev/x");
+  });
+});
+
+describe("review helpers", () => {
+  test("summarises what was found, leaving out empty parts", () => {
+    expect(importSummary(normalizeImportedCv(AI_REPLY))).toEqual([
+      "2 roles",
+      "1 school",
+      "3 skills",
+      "1 project",
+      "1 certification",
+      "2 languages",
+      "3 links",
+      "1 other section",
+    ]);
+    expect(importSummary(normalizeImportedCv({ firstName: "Ada" }))).toEqual([]);
+  });
+
+  test("names the resume after the person, else the file", () => {
+    expect(importedTitle(normalizeImportedCv(AI_REPLY), "cv.pdf")).toBe("Ada Okafor (imported)");
+    expect(importedTitle(normalizeImportedCv({}), "Ada_Okafor-CV.docx")).toBe("Ada Okafor CV");
+    expect(importedTitle(normalizeImportedCv({}), ".pdf")).toBe("Imported CV");
   });
 });
 

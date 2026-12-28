@@ -31,6 +31,7 @@ const PRO_INCLUDES: [string, string][] = [
   ["AI Tailor to Job", "10 a month"],
   ["AI Suggestions", "20 a month"],
   ["AI Bullet Converter", "300 a month"],
+  ["CV import", "20 a month"],
   ["PDF export", "Unlimited"],
   ["ATS check", "Included"],
 ];
@@ -41,6 +42,7 @@ const FREE_INCLUDES: [string, string][] = [
   ["Colour theme", "Default"],
   ["AI Suggestions", "1 a month"],
   ["AI Bullet Converter", "20 a month"],
+  ["CV import", "2 a month"],
   ["PDF export", "Unlimited"],
   ["ATS check", "Included"],
 ];
