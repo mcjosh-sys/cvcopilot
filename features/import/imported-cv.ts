@@ -123,6 +123,13 @@ export function importedUrl(value: unknown): string {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+/** "VOLUNTEERING" as "Volunteering": many CVs style headings in capitals, the editor's sections don't. */
+function headingCase(title: string): string {
+  return /[A-Z]/.test(title) && title === title.toUpperCase()
+    ? title.charAt(0) + title.slice(1).toLowerCase()
+    : title;
+}
+
 function dates(item: Fields) {
   const isCurrent = item.isCurrent === true;
   return {
@@ -233,7 +240,7 @@ export function normalizeImportedCv(raw: unknown): ImportedCv {
     otherSections: entries(
       cv.otherSections,
       (o) => {
-        const title = text(o.title, 60);
+        const title = headingCase(text(o.title, 60));
         const items = lines(o.items);
         return title && items.length > 0 ? { title, items } : null;
       },

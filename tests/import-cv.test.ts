@@ -123,6 +123,13 @@ describe("normalizeImportedCv", () => {
     expect(cv.otherSections).toEqual([{ title: "Volunteering", items: ["Taught coding at a weekend school."] }]);
   });
 
+  test("custom section headings in capitals get sentence case, others stay as written", () => {
+    const titles = normalizeImportedCv({
+      otherSections: ["VOLUNTEERING", "PUBLICATIONS & TALKS", "Open source", "2024"].map((title) => ({ title, items: ["x"] })),
+    }).otherSections.map((s) => s.title);
+    expect(titles).toEqual(["Volunteering", "Publications & talks", "Open source", "2024"]);
+  });
+
   test("caps how much it keeps", () => {
     const many = normalizeImportedCv({
       experience: Array.from({ length: 40 }, (_, i) => ({ position: `Role ${i}`, bullets: Array(50).fill("Did a thing.") })),
