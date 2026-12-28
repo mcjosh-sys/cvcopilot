@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Check, ChevronDown, Info, ListChecks, Loader2, Lock, Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { AtsCheck, AtsKeywordResult, AtsReport, AtsStepId } from "../engine/analyze";
+import { jobMatch } from "../engine/job-match";
 
 type AiReview = {
   onRun: () => void;
@@ -187,7 +188,7 @@ export function AtsPanel({
   const notes = report.checks.filter((c) => c.status === "info");
   const passed = report.checks.filter((c) => c.status === "pass");
   const job = report.job;
-  const matchedCount = job ? job.keywords.filter((k) => k.matched).length : 0;
+  const match = jobMatch(report);
 
   return (
     <div className="space-y-4">
@@ -238,19 +239,40 @@ export function AtsPanel({
       {jobDescription}
 
       {/* Keyword match */}
-      {job && job.keywords.length >= 3 && (
+      {job && match && (
         <Card className="gap-0 py-0">
           <CardHeader className="border-b px-4 py-3 [.border-b]:pb-3">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-sm font-semibold">
-                <h3>Job keywords</h3>
+                <h3>Job match</h3>
               </CardTitle>
               <span className="text-xs tabular-nums text-muted-foreground">
-                {matchedCount} of {job.keywords.length} found
+                {match.matched} of {match.total} terms found
               </span>
             </div>
           </CardHeader>
           <CardContent className="space-y-3 p-4">
+            <div className="space-y-2">
+              <div className="flex items-baseline gap-2">
+                <span className="font-chalk text-3xl leading-none tabular-nums">{match.percent}%</span>
+                <span className="text-sm text-muted-foreground">keyword match</span>
+              </div>
+              <div
+                role="meter"
+                aria-label="Keyword match"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={match.percent}
+                aria-valuetext={`${match.percent}%`}
+                className="h-1.5 overflow-hidden rounded-full bg-muted"
+              >
+                <span className="block h-full rounded-full bg-mark" style={{ width: `${match.percent}%` }} />
+              </div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                The share of this posting&apos;s skills and terms your resume uses, weighted toward
+                the ones it requires. It measures keywords, not your chances of getting the job.
+              </p>
+            </div>
             {job.title && (
               <p className="text-xs text-muted-foreground">
                 Posting: <span className="font-medium text-foreground">{job.title}</span>

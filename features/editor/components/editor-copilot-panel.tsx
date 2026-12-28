@@ -18,7 +18,12 @@ import {
 } from "@/features/ai/components/ai-result-modal";
 import { AISuggestion } from "@/features/ai/prompts/suggestion.prompt";
 import { AtsPanel } from "@/features/ats/components/ats-panel";
-import { atsFindingsForAI, type AtsStepId } from "@/features/ats/engine/analyze";
+import {
+  analyzeResume,
+  atsFindingsForAI,
+  type AtsStepId,
+} from "@/features/ats/engine/analyze";
+import { compareJobMatch, jobMatch } from "@/features/ats/engine/job-match";
 import { useAtsReport } from "@/features/ats/hooks/use-ats-report";
 import { useModal } from "@/hooks/use-modal";
 import { useResumeAI } from "@/hooks/use-resume-ai";
@@ -33,6 +38,8 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { useEditorContext } from "../contexts/editor-context";
 import { applySuggestion } from "../helpers/ai-helpers";
+import { stepsToTemplateResume } from "../helpers/resume-helpers";
+import type { Step } from "../types/editor-resume.type";
 import { SuggestionList } from "./suggestion-list";
 import {
   jobDescriptionProblem,
@@ -94,7 +101,7 @@ export function EditorCopilotPanel({
     usage: { currentPlan, usageSummary, refresh: refreshUsage },
     stepper: { steps, setCurrent, toggleStepEnabled },
     editorState: { updateResumeMetadata, setActiveMobileMode },
-    resumeMetadata: { jobDescription: resumeJobDescription },
+    resumeMetadata: { jobDescription: resumeJobDescription, template },
     history: { undo },
     setSteps,
   } = useEditorContext();
@@ -120,6 +127,7 @@ export function EditorCopilotPanel({
 
   // Scored against the text in the box, so the match updates as it's pasted.
   const atsReport = useAtsReport(jobDescription);
+  const currentMatch = jobMatch(atsReport);
 
   // Load plan & usage on mount
   // useEffect(() => {
@@ -264,11 +272,18 @@ export function EditorCopilotPanel({
     try {
       const newSteps = await tailor(jobDescription);
       if (newSteps) {
+        // Both sides are scored now, against the posting that was sent.
+        const scoreFor = (s: Step[]) =>
+          analyzeResume(stepsToTemplateResume(s), {
+            templateId: template,
+            jobDescription,
+          });
         aiModal.updateData({
           action: "rewrite",
           label: "Tailored resume",
           originalSteps: steps,
           newSteps,
+          jobMatch: compareJobMatch(scoreFor(steps), scoreFor(newSteps)),
         });
       } else {
         aiModal.close();
@@ -432,6 +447,16 @@ export function EditorCopilotPanel({
             aria-label="Job description"
             className="h-full min-h-40 resize-none"
           />
+          {currentMatch && (
+            <p className="text-xs text-muted-foreground">
+              Keyword match now:{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {currentMatch.percent}%
+              </span>{" "}
+              ({currentMatch.matched} of {currentMatch.total} terms). The review
+              shows the match after tailoring.
+            </p>
+          )}
           {jobDescriptionTooLongNote}
           <DialogFooter>
             <Button
