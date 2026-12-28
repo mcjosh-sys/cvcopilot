@@ -1,7 +1,9 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 
-const isPublicRoute = createRouteMatcher(['/sign-in(.*)', '/sign-up(.*)', '/', '/api/paystack/webhook'])
+// '/r/(.*)' is the shared resume page and its PDF. Not '/r(.*)': that would
+// also open '/resumes'.
+const isPublicRoute = createRouteMatcher(['/sign-in(.*)', '/sign-up(.*)', '/', '/api/paystack/webhook', '/r/(.*)'])
 
 export default clerkMiddleware(async (auth, req) => {
     if (!isPublicRoute(req)) {
