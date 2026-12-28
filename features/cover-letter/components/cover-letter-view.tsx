@@ -53,6 +53,13 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
   error: "Not saved",
 };
 
+/**
+ * What the user typed in the AI box, per resume, while the page is open. The
+ * view unmounts on every tab switch, and someone sent off to fill in their
+ * resume shouldn't come back to an empty job description.
+ */
+const aiBoxEdits = new Map<string, { jobDescription?: string; tone?: CoverLetterTone }>();
+
 /** The editor's Cover letter view: loads the resume's letter, then edits it. */
 export function CoverLetterView() {
   const { currentResumeId } = useEditorContext();
@@ -133,8 +140,15 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
   });
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [jobDescription, setJobDescription] = useState(initial.jobDescription);
-  const [tone, setTone] = useState<CoverLetterTone>("formal");
+  const [jobDescription, setJobDescription] = useState(
+    () => aiBoxEdits.get(resumeId)?.jobDescription ?? initial.jobDescription,
+  );
+  const [tone, setTone] = useState<CoverLetterTone>(() => aiBoxEdits.get(resumeId)?.tone ?? "formal");
+  const editAIBox = (edit: { jobDescription?: string; tone?: CoverLetterTone }) => {
+    aiBoxEdits.set(resumeId, { ...aiBoxEdits.get(resumeId), ...edit });
+    if (edit.jobDescription !== undefined) setJobDescription(edit.jobDescription);
+    if (edit.tone) setTone(edit.tone);
+  };
   const [writing, setWriting] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
@@ -327,7 +341,7 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
               <Textarea
                 id={ids.job}
                 value={jobDescription}
-                onChange={(e) => setJobDescription(e.target.value)}
+                onChange={(e) => editAIBox({ jobDescription: e.target.value })}
                 placeholder="Paste the job description"
                 className="min-h-28"
               />
@@ -344,7 +358,7 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
                 variant="outline"
                 size="sm"
                 value={tone}
-                onValueChange={(value) => value && setTone(value as CoverLetterTone)}
+                onValueChange={(value) => value && editAIBox({ tone: value as CoverLetterTone })}
                 aria-label="Tone"
               >
                 {COVER_LETTER_TONES.map((t) => (

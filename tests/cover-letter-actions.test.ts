@@ -250,6 +250,17 @@ describe("writeCoverLetterDraft", () => {
     expect(tables.rateLimit).toEqual([]);
   });
 
+  test("a resume with nothing in its shown sections is refused before any limit or credit", async () => {
+    resumes = [storedResume({ summary: "<p></p>" })];
+    expect(await writeCoverLetterDraft("resume_1", DRAFT)).toEqual({
+      ok: false,
+      error: "Add your experience, projects or skills to the resume first. The letter only uses what the resume shows.",
+    });
+    expect(prompts).toHaveLength(0);
+    expect(used()).toBe(0);
+    expect(tables.rateLimit).toEqual([]);
+  });
+
   test("Free gets one letter a month, then the plan message", async () => {
     plan = "FREE";
     expect((await writeCoverLetterDraft("resume_1", DRAFT)).ok).toBe(true);
