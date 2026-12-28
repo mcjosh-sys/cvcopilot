@@ -22,7 +22,7 @@ import {
   rowsToStore,
   type ChildRows,
 } from "@/features/resume/helpers/child-rows";
-import { writeResumeCopy } from "@/features/resume/helpers/copy-resume";
+import { COPY_SOURCE, writeResumeCopy } from "@/features/resume/helpers/copy-resume";
 import { listModel } from "@/features/resume/helpers/list-models";
 import { scoreResume } from "@/features/resume/helpers/score-resume";
 
@@ -337,7 +337,10 @@ export async function deleteResume(id: string) {
 export async function cloneResume(id: string): Promise<ResumeCreationResult> {
   const userId = await getUserId();
 
-  const source = await findOwnedResume(userId, id);
+  const source = await prisma.resume.findUnique({
+    where: { id, userId, isDeleted: false },
+    include: COPY_SOURCE,
+  });
   if (!source) throw new AppError("Resume not found", { status: 404 });
 
   const limitError = await resumeLimitError(userId);

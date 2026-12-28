@@ -239,6 +239,48 @@ describe("makeResumeForApplication", () => {
   });
 });
 
+describe("the cover letter goes with the copy", () => {
+  const LETTER = { resumeId: "resume_1", userId: "user_1", company: "Kuda", role: "Lead", recipient: "Ms Bello", body: "One.\n\nTwo." };
+
+  test("Duplicate copies the letter as it is", async () => {
+    db.storeLetter(LETTER);
+    const result = await cloneResume("resume_1");
+    const copyId = (result as { id: string }).id;
+    expect(db.letterOf(copyId)).toMatchObject({ ...LETTER, resumeId: copyId });
+    expect(db.letterOf("resume_1")).toMatchObject(LETTER);
+  });
+
+  test("a resume for a job copies the letter, addressed to that job", async () => {
+    db.storeLetter(LETTER);
+    const copy = copyOf(await makeResumeForApplication("app_1", "resume_1"));
+    expect(db.letterOf(copy.id as string)).toMatchObject({
+      resumeId: copy.id,
+      userId: "user_1",
+      company: "Paystack",
+      role: "Frontend Engineer",
+      recipient: "Ms Bello",
+      body: "One.\n\nTwo.",
+    });
+  });
+
+  test("no letter, nothing to copy", async () => {
+    const copy = copyOf(await makeResumeForApplication("app_1", "resume_1"));
+    expect(db.letterOf(copy.id as string)).toBeNull();
+  });
+
+  test("a copy rolled back takes its letter with it", async () => {
+    db.storeLetter(LETTER);
+    db.hooks.beforeTransaction.push(() => {
+      applications = [];
+    });
+    await expect(makeResumeForApplication("app_1", "resume_1")).rejects.toThrow("Application not found");
+    expect(db.created).toEqual([]);
+    expect(db.log.filter((entry) => entry === "coverLetter.create")).toHaveLength(1);
+    // Only the source's letter is left.
+    expect(db.letters.map((letter) => letter.resumeId)).toEqual(["resume_1"]);
+  });
+});
+
 describe("cloneResume through the shared copy", () => {
   test("keeps the source's job description and score", async () => {
     const result = await cloneResume("resume_1");
