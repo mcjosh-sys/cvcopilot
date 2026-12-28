@@ -68,7 +68,7 @@ export default async function SharedResumePage({ params }: Props) {
             <h1 className="truncate font-display text-lg leading-tight sm:text-xl">{name || "Resume"}</h1>
             {role && <p className="truncate text-xs text-muted-foreground sm:text-sm">{role}</p>}
           </div>
-          <Button asChild className="shrink-0">
+          <Button asChild variant="tape" className="shrink-0">
             <a href={`/r/${share.slug}/pdf`}>
               <Download aria-hidden="true" />
               Download PDF
