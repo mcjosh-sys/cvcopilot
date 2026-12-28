@@ -24,6 +24,12 @@ const SHARE_SELECT = {
   lastViewedAt: true,
 } as const;
 
+/**
+ * Whether a new link starts with phone and email hidden. Set here rather
+ * than by the column's default, so it can change without a migration.
+ */
+const HIDE_CONTACT_AT_FIRST = false;
+
 /** Tries before giving up on a slug collision, which 71 random bits make very unlikely. */
 const SLUG_TRIES = 3;
 
@@ -90,7 +96,7 @@ export async function setShareEnabled(resumeId: string, enabled: boolean) {
     return withNewSlug((slug) =>
       prisma.resumeShare.upsert({
         where: { resumeId: id },
-        create: { resumeId: id, userId, slug },
+        create: { resumeId: id, userId, slug, hideContact: HIDE_CONTACT_AT_FIRST },
         update: { enabled: true },
         select: SHARE_SELECT,
       }),
@@ -125,7 +131,7 @@ export async function newShareLink(resumeId: string) {
     return withNewSlug((slug) =>
       prisma.resumeShare.upsert({
         where: { resumeId: id },
-        create: { resumeId: id, userId, slug },
+        create: { resumeId: id, userId, slug, hideContact: HIDE_CONTACT_AT_FIRST },
         update: { slug, enabled: true, viewCount: 0, lastViewedAt: null },
         select: SHARE_SELECT,
       }),
