@@ -79,9 +79,10 @@ export default async function SharedResumePage({ params }: Props) {
 
       <main className="mx-auto w-full max-w-[826px] flex-1 px-4 py-6">
         <div id="shared-page" className="w-full">
-          {/* Markup rendered on the server from the resume; its zoom is set by FIT_PAGE. */}
+          {/* Markup rendered on the server from the resume; its zoom is set by FIT_PAGE.
+              An A4 sheet at 96 dpi with the editor preview's padding. */}
           <div
-            className="w-[794px] bg-white text-black shadow-sm ring-1 ring-border"
+            className="light min-h-[1123px] w-[794px] bg-white p-6 text-black shadow-sm ring-1 ring-border"
             suppressHydrationWarning
             dangerouslySetInnerHTML={{ __html: html }}
           />

@@ -148,7 +148,8 @@ describe("owner actions", () => {
     const on = await setShareEnabled("resume_1", true);
     expect(on.ok).toBe(true);
     const share = on.ok ? on.data! : null;
-    expect(share).toMatchObject({ enabled: true, hideContact: false, viewCount: 0, lastViewedAt: null });
+    // Phone and email start hidden; the owner chooses to show them.
+    expect(share).toMatchObject({ enabled: true, hideContact: true, viewCount: 0, lastViewedAt: null });
     expect(isShareSlug(share!.slug)).toBe(true);
     expect(shares[0]).toMatchObject({ userId: "user_1", resumeId: "resume_1" });
   });
@@ -165,9 +166,10 @@ describe("owner actions", () => {
     expect(shares).toEqual([]);
   });
 
-  test("contact details can be hidden once there's a link", async () => {
-    expect(await setShareHideContact("resume_1", true)).toEqual({ ok: false, error: "Turn the link on first." });
+  test("contact details can be shown or hidden once there's a link", async () => {
+    expect(await setShareHideContact("resume_1", false)).toEqual({ ok: false, error: "Turn the link on first." });
     await setShareEnabled("resume_1", true);
+    expect(await setShareHideContact("resume_1", false)).toMatchObject({ ok: true, data: { hideContact: false } });
     expect(await setShareHideContact("resume_1", true)).toMatchObject({ ok: true, data: { hideContact: true } });
   });
 
@@ -224,7 +226,7 @@ describe("the shared resume", () => {
   });
 
   test("only what's printed is read, never the owner's private fields", async () => {
-    const slug = await share();
+    const slug = await share({ hideContact: false });
     const shared = await findSharedResume(slug);
     expect(shared!.resume).toMatchObject({ firstName: "Ada", email: "ada@example.com" });
     const select = shareSelects.at(-1) as { resume: { select: Record<string, unknown> } };
@@ -235,8 +237,8 @@ describe("the shared resume", () => {
     expect(shared!.resume).not.toHaveProperty("isDeleted");
   });
 
-  test("hidden contact details are missing from the markup, not just from the screen", async () => {
-    const slug = await share({ hideContact: true });
+  test("hidden contact details (the default) are missing from the markup, not just from the screen", async () => {
+    const slug = await share();
     const shared = await findSharedResume(slug);
     expect(shared!.resume).toMatchObject({ phone: null, email: null });
     const html = await sharedResumeHtml(shared!.resume);
@@ -248,8 +250,9 @@ describe("the shared resume", () => {
   });
 
   test("shown contact details are printed", async () => {
-    const html = await sharedResumeHtml((await findSharedResume(await share()))!.resume);
+    const html = await sharedResumeHtml((await findSharedResume(await share({ hideContact: false })))!.resume);
     expect(html).toContain("ada@example.com");
+    expect(html).toContain("801 234 5678");
   });
 });
 

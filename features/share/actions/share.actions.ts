@@ -25,10 +25,11 @@ const SHARE_SELECT = {
 } as const;
 
 /**
- * Whether a new link starts with phone and email hidden. Set here rather
- * than by the column's default, so it can change without a migration.
+ * A new link starts with phone and email hidden: links get forwarded, so the
+ * owner chooses to show them. Set here rather than by the column's default,
+ * so it can change without a migration.
  */
-const HIDE_CONTACT_AT_FIRST = false;
+const HIDE_CONTACT_AT_FIRST = true;
 
 /** Tries before giving up on a slug collision, which 71 random bits make very unlikely. */
 const SLUG_TRIES = 3;
