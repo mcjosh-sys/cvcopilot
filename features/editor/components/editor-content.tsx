@@ -1,11 +1,18 @@
 "use client";
 
+import { CoverLetterView } from "@/features/cover-letter/components/cover-letter-view";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { useEditorContext } from "../contexts/editor-context";
 import { EditorBottomNav } from "./editor-bottom-nav";
 import { EditorCopilotPanel } from "./editor-copilot-panel";
 import { EditorWorkspace } from "./editor-workspace";
+
+const WORKSPACE_TABS = [
+  { id: "edit", label: "Edit" },
+  { id: "preview", label: "Preview" },
+  { id: "letter", label: "Cover letter" },
+] as const;
 
 export function EditorContent() {
   const { editorState, resumeMetadata } = useEditorContext();
@@ -50,6 +57,7 @@ export function EditorContent() {
                 onTemplateChange={handleTemplateChange}
               />
             )}
+            {activeMobileMode === "letter" && <CoverLetterView />}
           </main>
 
           <EditorBottomNav
@@ -71,7 +79,7 @@ export function EditorContent() {
                 aria-label="Workspace view"
                 className="inline-flex gap-0.5 rounded-md border bg-muted p-0.5"
               >
-                {(["edit", "preview"] as const).map((tab) => {
+                {WORKSPACE_TABS.map(({ id: tab, label }) => {
                   const isActive = activeDesktopWorkspaceTab === tab;
                   return (
                     <button
@@ -80,13 +88,13 @@ export function EditorContent() {
                       aria-pressed={isActive}
                       onClick={() => setActiveDesktopWorkspaceTab(tab)}
                       className={cn(
-                        "rounded-sm px-4 py-1.5 text-sm capitalize transition-colors",
+                        "rounded-sm px-4 py-1.5 text-sm transition-colors",
                         isActive
                           ? "bg-card font-bold text-foreground ring-1 ring-border"
                           : "font-medium text-muted-foreground hover:text-foreground",
                       )}
                     >
-                      {tab}
+                      {label}
                     </button>
                   );
                 })}
@@ -96,11 +104,15 @@ export function EditorContent() {
             {/* Scrollable content */}
             <div className="flex-1 min-h-0 overflow-y-auto">
               <div className="p-5">
-                <EditorWorkspace
-                  mode={activeDesktopWorkspaceTab}
-                  selectedTemplate={selectedTemplate}
-                  onTemplateChange={handleTemplateChange}
-                />
+                {activeDesktopWorkspaceTab === "letter" ? (
+                  <CoverLetterView />
+                ) : (
+                  <EditorWorkspace
+                    mode={activeDesktopWorkspaceTab}
+                    selectedTemplate={selectedTemplate}
+                    onTemplateChange={handleTemplateChange}
+                  />
+                )}
               </div>
             </div>
           </section>

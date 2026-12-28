@@ -33,25 +33,26 @@ import { Case, Default, Switch } from "@/components/helpers/app-switch";
 import { isHexColor } from "@/lib/validation";
 import type { TemplateResume } from "./templates/shared";
 
-export function ResumeTemplateRenderer({
+/**
+ * Recolours the template's accent classes inside `.resume-preview-container`
+ * with the user's colour. The resume and the cover letter share it.
+ */
+export function TemplateAccentStyle({
   template,
-  data,
   colorHex,
 }: {
   template: ResumeTemplate;
-  data: TemplateResume;
   colorHex: string;
 }) {
   const accentColorMatch = template.accent.match(/bg-([a-z]+)-(\d+)/);
   const baseColor = accentColorMatch ? accentColorMatch[1] : null;
   const colorWeight = accentColorMatch ? accentColorMatch[2] : null;
+  if (!isHexColor(colorHex) || !baseColor || !colorWeight) return null;
 
   return (
-    <>
-      {isHexColor(colorHex) && baseColor && colorWeight && (
-        <style
-          dangerouslySetInnerHTML={{
-            __html: `
+    <style
+      dangerouslySetInnerHTML={{
+        __html: `
             .resume-preview-container .bg-${baseColor}-${colorWeight} {
               background-color: ${colorHex} !important;
             }
@@ -63,9 +64,23 @@ export function ResumeTemplateRenderer({
             }
 
           `,
-          }}
-        />
-      )}
+      }}
+    />
+  );
+}
+
+export function ResumeTemplateRenderer({
+  template,
+  data,
+  colorHex,
+}: {
+  template: ResumeTemplate;
+  data: TemplateResume;
+  colorHex: string;
+}) {
+  return (
+    <>
+      <TemplateAccentStyle template={template} colorHex={colorHex} />
 
       <Switch expression={template.id}>
         <Case value="ember">

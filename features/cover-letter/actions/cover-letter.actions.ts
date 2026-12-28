@@ -8,7 +8,7 @@ import type { RawResume } from "@/features/resume/actions/resume.actions";
 import { RESUME_LISTS } from "@/features/resume/helpers/resume-lists";
 import { returnLimits } from "@/lib/action-result";
 import { prisma } from "@/lib/db";
-import { AppError } from "@/lib/errors";
+import { AppError, InputError } from "@/lib/errors";
 import { AIFeature } from "@/lib/generated/prisma";
 import { parseAIJSON } from "@/lib/utils";
 import { getUserId } from "@/server/action";
@@ -16,6 +16,7 @@ import {
   normalizeLetterDraft,
   parseDraftRequest,
   parseLetterInput,
+  resumeHasMaterial,
   type DraftRequest,
   type LetterInput,
 } from "../letter-fields";
@@ -99,6 +100,7 @@ export async function saveCoverLetter(resumeId: string, input: LetterInput) {
  * Has the AI write a letter body from the saved resume and the job. Uses a
  * COVER_LETTER credit, given back if the AI fails or writes nothing. Returns
  * the draft only: the user keeps or discards it, and saving is separate.
+ * A resume with nothing in its shown sections is refused before any credit.
  */
 export async function writeCoverLetterDraft(resumeId: string, request: DraftRequest) {
   return returnLimits(async (): Promise<{ body: string }> => {
@@ -113,6 +115,13 @@ export async function writeCoverLetterDraft(resumeId: string, request: DraftRequ
     // the page, without the header (the page prints the name and contact).
     const { steps } = parseResume(stored as unknown as RawResume);
     const resume = stepsToAIResume(steps.filter((s) => s.enabled && s.id !== "header"));
+    // With nothing to cite, the AI writes about the gaps instead of a letter.
+    // Refused before the rate limit or a credit is counted.
+    if (!resumeHasMaterial(resume)) {
+      throw new InputError(
+        "Add your experience, projects or skills to the resume first. The letter only uses what the resume shows.",
+      );
+    }
 
     return meteredAICall(userId, AIFeature.COVER_LETTER, "coverLetter", async () => {
       const response = await getMultiProvider().generate(

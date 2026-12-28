@@ -7,6 +7,9 @@ import { createContext, useContext } from "react";
 import { MobileEditorMode } from "../components/editor-bottom-nav";
 import { AddStepInput, Step } from "../types/editor-resume.type";
 
+/** The desktop workspace's views. */
+export type DesktopWorkspaceTab = "edit" | "preview" | "letter";
+
 export type EditorContext = {
   currentResumeId?: string | null;
   resumeMetadata: ResumeMetadata;
@@ -45,14 +48,14 @@ export type EditorContext = {
   };
   editorState: {
     activeMobileMode: MobileEditorMode;
-    activeDesktopWorkspaceTab: "edit" | "preview";
+    activeDesktopWorkspaceTab: DesktopWorkspaceTab;
     selectedTemplate: string;
     colorHex: string;
     mobileSectionsOpen: boolean;
     /** The copilot's Tailor dialog. Opens on load from `?tailor=1`. */
     tailorOpen: boolean;
     setActiveMobileMode: (mode: MobileEditorMode) => void;
-    setActiveDesktopWorkspaceTab: (tab: "edit" | "preview") => void;
+    setActiveDesktopWorkspaceTab: (tab: DesktopWorkspaceTab) => void;
     setSelectedTemplate: (template: string) => void;
     setColorHex: (colorHex: string) => void;
     setMobileSectionsOpen: (open: boolean) => void;

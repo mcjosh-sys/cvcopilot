@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { ImSpinner2 } from "react-icons/im";
 import { toast } from "sonner";
 import { MobileEditorMode } from "../components/editor-bottom-nav";
-import { EditorContext } from "../contexts/editor-context";
+import { EditorContext, type DesktopWorkspaceTab } from "../contexts/editor-context";
 import { useStepper } from "../hooks/use-stepper";
 import { DEFAULT_STEPS, FIXED_STEP_IDS } from "../resource/steps";
 import { AddStepInput } from "../types/editor-resume.type";
@@ -30,9 +30,8 @@ export default function EditorProvider({ children }: BaseProps) {
   const [activeMobileMode, setActiveMobileMode] = useState<MobileEditorMode>(() =>
     tailorOpen ? "copilot" : "edit",
   );
-  const [activeDesktopWorkspaceTab, setActiveDesktopWorkspaceTab] = useState<
-    "edit" | "preview"
-  >("edit");
+  const [activeDesktopWorkspaceTab, setActiveDesktopWorkspaceTab] =
+    useState<DesktopWorkspaceTab>("edit");
   const {
     watchValues: { id: resumeId },
     setValues,
@@ -191,10 +190,11 @@ export default function EditorProvider({ children }: BaseProps) {
 
   const setCurrentStep = (stepId: string) => {
     stepper.setCurrent(stepId);
-    if (activeMobileMode === "preview") {
+    // Picking a section goes back to editing it, from the preview or the letter.
+    if (activeMobileMode === "preview" || activeMobileMode === "letter") {
       setActiveMobileMode("edit");
     }
-    if (activeDesktopWorkspaceTab === "preview") {
+    if (activeDesktopWorkspaceTab !== "edit") {
       setActiveDesktopWorkspaceTab("edit");
     }
   };
