@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { localDay } from "@/features/applications/deadline";
+import { localDay } from "@/lib/local-day";
 import { filenameFromDisposition } from "@/lib/filename";
 import { cn, downloadObject } from "@/lib/utils";
 import { Download, Loader2 } from "lucide-react";
