@@ -5,6 +5,7 @@
  * field. Comparing what's sent with the stored rows lets the server rewrite
  * only the lists that differ instead of deleting and recreating them all.
  */
+import { createId } from "@paralleldrive/cuid2";
 
 type Row = Record<string, unknown>;
 
@@ -112,4 +113,26 @@ export function changedLists(stored: ChildRows, sent: ChildRows): Set<ChildList>
   }
   if (changed.has("otherFields")) changed.add("sections");
   return changed;
+}
+
+/**
+ * A resume's rows, ready to store under another resume. Each row gets a new
+ * id. Sections point at their other fields, and a section's otherFieldId is
+ * unique, so copied fields get ids of their own and their sections point at
+ * those. A section whose field isn't in the list loses the link.
+ */
+export function copyRows(rows: ChildRows, newId: () => string = createId): ChildRows {
+  const fieldIds = new Map(rows.otherFields.map((field) => [field.id, newId()]));
+  const copy = {} as ChildRows;
+  for (const list of CHILD_LISTS) {
+    copy[list] = rows[list].map(({ id, ...rest }) => {
+      delete rest.resumeId;
+      if (list === "otherFields") return { id: fieldIds.get(id), ...rest };
+      if (list === "sections" && rest.otherFieldId != null) {
+        return { ...rest, otherFieldId: fieldIds.get(rest.otherFieldId) ?? null };
+      }
+      return rest;
+    });
+  }
+  return copy;
 }

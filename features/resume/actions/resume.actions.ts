@@ -19,6 +19,7 @@ import { parseResumeToTemplateResume } from "@/features/editor/helpers/resume-he
 import {
   CHILD_LISTS,
   changedLists,
+  copyRows,
   listsOf,
   rowsToStore,
   type ChildList,
@@ -422,43 +423,43 @@ export async function cloneResume(id: string): Promise<ResumeCreationResult> {
   const limitError = await resumeLimitError(userId);
   if (limitError) return { ok: false, error: limitError };
 
-  const strip = <T extends { id: string; resumeId: string }>(
-    items: T[],
-  ): Omit<T, "id" | "resumeId">[] =>
-    items.map(({ id: _id, resumeId: _rid, ...rest }) => rest as Omit<T, "id" | "resumeId">);
-
-  const clone = await prisma.resume.create({
-    select: { id: true },
-    data: {
-      userId,
-      title: `Copy of ${source.title ?? "Untitled Resume"}`,
-      description: source.description,
-      template: source.template,
-      colorHex: source.colorHex,
-      borderStyle: source.borderStyle,
-      atsScore: source.atsScore,
-      photoUrl: source.photoUrl,
-      firstName: source.firstName,
-      lastName: source.lastName,
-      jobTitle: source.jobTitle,
-      summary: source.summary,
-      city: source.city,
-      country: source.country,
-      phone: source.phone,
-      email: source.email,
-      jobDescription: source.jobDescription,
-      workExperiences: { create: strip(source.workExperiences) },
-      educations: { create: strip(source.educations) },
-      otherFields: { create: strip(source.otherFields) },
-      sections: { create: strip(source.sections) },
-      links: { create: strip(source.links) },
-      skills: { create: strip(source.skills) },
-      projects: { create: strip(source.projects) },
-      certifications: { create: strip(source.certifications) },
-      awards: { create: strip(source.awards) },
-      languages: { create: strip(source.languages) },
+  const rows = copyRows(listsOf(source));
+  const clone = await prisma.$transaction(
+    async (tx) => {
+      const created = await tx.resume.create({
+        select: { id: true },
+        data: {
+          userId,
+          title: `Copy of ${source.title ?? "Untitled Resume"}`,
+          description: source.description,
+          template: source.template,
+          colorHex: source.colorHex,
+          borderStyle: source.borderStyle,
+          atsScore: source.atsScore,
+          photoUrl: source.photoUrl,
+          firstName: source.firstName,
+          lastName: source.lastName,
+          jobTitle: source.jobTitle,
+          summary: source.summary,
+          city: source.city,
+          country: source.country,
+          phone: source.phone,
+          email: source.email,
+          jobDescription: source.jobDescription,
+        },
+      });
+      // In CHILD_LISTS order, so the other fields exist before the sections
+      // that point at them.
+      for (const list of CHILD_LISTS) {
+        if (rows[list].length === 0) continue;
+        await listModel(tx, list).createMany({
+          data: rows[list].map((row) => ({ ...row, resumeId: created.id })),
+        });
+      }
+      return created;
     },
-  });
+    { maxWait: 5_000, timeout: 15_000 },
+  );
   return { ok: true, id: clone.id };
 }
 
