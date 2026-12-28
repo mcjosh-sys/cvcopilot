@@ -40,9 +40,12 @@ export function JobMatchChangeSummary({ change }: { change: JobMatchChange }) {
       <dl className="space-y-1 text-xs leading-relaxed">
         {gained.length > 0 && (
           <div>
-            <dt className="inline font-medium">Now uses: </dt>
+            <dt className="inline font-medium">New to your resume: </dt>
             <dd className="inline">
-              {termList(gained)}. Check each one is true for you before you accept.
+              {termList(gained)}.{" "}
+              {gained.length === 1
+                ? "It wasn't anywhere in it before; keep it only if it's true for you."
+                : "None of these were anywhere in it before; keep only the ones that are true for you."}
             </dd>
           </div>
         )}

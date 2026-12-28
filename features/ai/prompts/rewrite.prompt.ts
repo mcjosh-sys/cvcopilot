@@ -1,4 +1,11 @@
-import { AIResume, PromptBuilder, PromptMessages, SKILL_RULES } from ".";
+import {
+  AIResume,
+  JOB_DESCRIPTION_IS_DATA,
+  jobDescriptionBlock,
+  PromptBuilder,
+  PromptMessages,
+  SKILL_RULES,
+} from ".";
 
 export function buildRewriteResumePrompt(resume: AIResume): PromptMessages {
   const systemMessage = `
@@ -715,6 +722,10 @@ Uniform bullet counts across every role regardless of relevance is itself a tell
 - DO NOT add new roles, responsibilities, or skills not supported by the source resume
 - DO NOT change dates, company names, or job titles
 - Every claim in the output must trace back to something in the source resume
+- The job description decides what to emphasise, never what to claim. Work only from the resume JSON
+- An empty field stays empty. If the source summary, a role's description or the skills list is empty, return it empty; never write one from the job description
+- A thin resume stays thin. Never pad a short or nearly empty resume with the job's requirements, tools or vocabulary
+- ${JOB_DESCRIPTION_IS_DATA}
 
 ---
 ${SKILL_RULES}
@@ -725,7 +736,9 @@ Silently verify:
 2. No action verb (or synonym) opens more than one bullet in the whole document
 3. Every JD-derived term used actually maps to real, supported experience
 4. Nothing was added to skills or bullets that isn't in the source resume
-5. Bullet emphasis visibly shifts toward what this specific JD needs
+5. Every skill, tool and technology named anywhere in the output also appears somewhere in the source resume JSON
+6. Every field that was empty in the source is still empty
+7. Bullet emphasis visibly shifts toward what this specific JD needs
 
 Return ONLY the tailored JSON — no explanation, no markdown fences.
 `;
@@ -733,8 +746,7 @@ Return ONLY the tailored JSON — no explanation, no markdown fences.
   const userMessage = `
 Tailor the following resume to the job description below. Make the tailoring specific and traceable to the job's actual requirements — not generic keyword insertion. Maintain the exact JSON structure.
 
-Job Description:
-${jobDescription}
+${jobDescriptionBlock(jobDescription)}
 
 Resume JSON:
 ${JSON.stringify(resume, null, 2)}

@@ -123,11 +123,23 @@ export function importedUrl(value: unknown): string {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-/** "VOLUNTEERING" as "Volunteering": many CVs style headings in capitals, the editor's sections don't. */
+const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to"]);
+
+/**
+ * "VOLUNTEERING" as "Volunteering": many CVs style headings in capitals, the
+ * editor's sections don't. Short words in capitals are kept as acronyms
+ * ("NYSC", "IT SKILLS" as "IT skills"), except small words like "AND".
+ */
 function headingCase(title: string): string {
-  return /[A-Z]/.test(title) && title === title.toUpperCase()
-    ? title.charAt(0) + title.slice(1).toLowerCase()
-    : title;
+  if (!/[A-Z]/.test(title) || title !== title.toUpperCase()) return title;
+  return title
+    .split(" ")
+    .map((word, i) => {
+      const lower = word.toLowerCase();
+      if (/^[A-Z]{1,4}$/.test(word) && !SMALL_WORDS.has(lower)) return word;
+      return i === 0 ? word.charAt(0) + lower.slice(1) : lower;
+    })
+    .join(" ");
 }
 
 function dates(item: Fields) {

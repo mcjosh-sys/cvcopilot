@@ -1,4 +1,10 @@
-import { AIResume, PromptBuilder, SKILL_RULES } from ".";
+import {
+  AIResume,
+  JOB_DESCRIPTION_IS_DATA,
+  jobDescriptionBlock,
+  PromptBuilder,
+  SKILL_RULES,
+} from ".";
 
 export interface AISuggestion<T = any> {
   id: string;
@@ -159,13 +165,14 @@ Return a JSON array using the AISuggestion format:
 ---
 ${SKILL_RULES}
 
+${JOB_DESCRIPTION_IS_DATA}
+
 Return ONLY the JSON array. No explanations, no markdown fences, nothing outside the array.
 `;
 
   const atsBlock = atsContextBlock(atsContext);
   const userMessage = `
-Job description:
-${jobDescription}
+${jobDescriptionBlock(jobDescription)}
 
 Resume sections (JSON):
 ${JSON.stringify(resume, null, 2)}
