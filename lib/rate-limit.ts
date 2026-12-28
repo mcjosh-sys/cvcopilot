@@ -18,7 +18,11 @@ export const RATE_LIMITS = {
   coverLetter: { limit: 5, windowMs: 60_000 },
   // Shared resumes are public, so their PDFs are limited per visitor IP, per
   // link and overall: each one starts a browser, and IPs are cheap to rotate.
-  sharePdfIp: { limit: 5, windowMs: 60_000 },
+  // A visitor gets a short burst across links (sharePdfIp) and a few copies
+  // of one link an hour (sharePdfVisitor, keyed slug:ip), well under the
+  // link's own hourly limit, so one visitor can't use that up.
+  sharePdfIp: { limit: 10, windowMs: 60_000 },
+  sharePdfVisitor: { limit: 5, windowMs: 60 * 60_000 },
   sharePdfLink: { limit: 20, windowMs: 60 * 60_000 },
   sharePdfAll: { limit: 60, windowMs: 60_000 },
   // A visitor's view of a link counts once per clock hour.

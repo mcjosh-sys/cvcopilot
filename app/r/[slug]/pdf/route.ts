@@ -25,9 +25,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     }
 
     // Each PDF starts a browser: limited per visitor, per link and overall.
-    // The visitor's own limit goes first, so one visitor's flood stops there
+    // The visitor's own limits go first, so one visitor's flood stops there
     // without using up the link's or everyone's.
-    await enforceRateLimit("sharePdfIp", visitorIp(req.headers) ?? "unknown");
+    const ip = visitorIp(req.headers) ?? "unknown";
+    await enforceRateLimit("sharePdfIp", ip);
+    await enforceRateLimit("sharePdfVisitor", `${shared.share.slug}:${ip}`);
     await enforceRateLimit("sharePdfLink", shared.share.slug);
     await enforceRateLimit("sharePdfAll", "all");
 

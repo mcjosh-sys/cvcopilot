@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 import type { ReactElement } from "react";
 import { fakeLimitModels, resetTables } from "./fake-limit-tables";
 
@@ -27,10 +27,12 @@ mock.module("@/server/action/pdf.action", () => ({
 const { GET } = await import("@/app/r/[slug]/pdf/route");
 const { RATE_LIMITS } = await import("@/lib/rate-limit");
 
-const download = (ip = "203.0.113.7") =>
-  GET(new Request("http://localhost/r/0123456789AB/pdf", { headers: { "x-real-ip": ip } }), {
-    params: Promise.resolve({ slug: "0123456789AB" }),
+const download = (ip = "203.0.113.7") => {
+  const slug = shared?.share.slug ?? "0123456789AB";
+  return GET(new Request(`http://localhost/r/${slug}/pdf`, { headers: { "x-real-ip": ip } }), {
+    params: Promise.resolve({ slug }),
   });
+};
 
 beforeEach(() => {
   resetTables();
@@ -40,6 +42,8 @@ beforeEach(() => {
     resume: { firstName: "Ada", lastName: "Okafor", jobTitle: ["Data Analyst"], template: "aurora", email: null, phone: null },
   };
 });
+
+afterEach(() => setSystemTime());
 
 describe("shared resume PDF", () => {
   test("anyone with the link gets the PDF, kept out of search results", async () => {
@@ -60,14 +64,39 @@ describe("shared resume PDF", () => {
   });
 
   test("one visitor is limited first, before the link's or everyone's budget is touched", async () => {
-    for (let i = 0; i < RATE_LIMITS.sharePdfIp.limit; i++) expect((await download()).status).toBe(200);
+    const { limit } = RATE_LIMITS.sharePdfVisitor;
+    for (let i = 0; i < limit; i++) expect((await download()).status).toBe(200);
     const res = await download();
     expect(res.status).toBe(429);
     expect(res.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
     expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
     // Another visitor still gets one: the blocked requests didn't count against the link.
     expect((await download("198.51.100.4")).status).toBe(200);
-    expect(printed).toHaveLength(RATE_LIMITS.sharePdfIp.limit + 1);
+    expect(printed).toHaveLength(limit + 1);
+  });
+
+  test("one visitor can't use up a link's hour by spacing downloads out", async () => {
+    const hour = new Date("2026-12-28T10:00:00Z").getTime();
+    let ok = 0;
+    // One download a minute from the same IP, past the link's hourly limit.
+    for (let minute = 0; minute < RATE_LIMITS.sharePdfLink.limit + 5; minute++) {
+      setSystemTime(new Date(hour + minute * 60_000 + 1_000));
+      if ((await download()).status === 200) ok++;
+    }
+    expect(ok).toBe(RATE_LIMITS.sharePdfVisitor.limit);
+    // The link still works for everyone else within the same hour.
+    expect((await download("198.51.100.4")).status).toBe(200);
+  });
+
+  test("one visitor's burst across many links stops at the per-IP limit", async () => {
+    const { limit } = RATE_LIMITS.sharePdfIp;
+    for (let i = 0; i < limit; i++) {
+      shared!.share.slug = `link${String(i).padStart(8, "0")}`;
+      expect((await download()).status).toBe(200);
+    }
+    shared!.share.slug = "linkLAST0000";
+    expect((await download()).status).toBe(429);
+    expect((await download("198.51.100.4")).status).toBe(200);
   });
 
   test("rotating IPs still runs into the link's limit", async () => {
