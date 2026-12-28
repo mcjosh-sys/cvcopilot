@@ -125,7 +125,7 @@ describe("returnLimits and unwrapLimited", () => {
     });
     expect(await returnLimits(async () => {
       throw new UpgradeRequiredError("Upgrade", { feature: "REWRITE", requiredPlan: "PRO" });
-    })).toEqual({ ok: false, error: "Upgrade" });
+    })).toEqual({ ok: false, error: "Upgrade", upgrade: true });
     await expect(returnLimits(async () => { throw new AppError("boom"); })).rejects.toThrow("boom");
   });
 

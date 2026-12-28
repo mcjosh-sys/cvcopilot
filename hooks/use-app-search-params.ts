@@ -55,7 +55,11 @@ export const useAppSearchParams = ({
 
   const setValues = useCallback(
     (newValues: Record<string, any>, { replace = false } = {}) => {
-      const next = replace ? newValues : { ...values, ...newValues };
+      // Merged into the address as it is now, not as this render saw it: an
+      // effect running with an older render's values would bring back
+      // parameters removed since.
+      const current = Object.fromEntries(new URLSearchParams(window.location.search));
+      const next = replace ? newValues : { ...current, ...newValues };
 
       const cleaned = Object.fromEntries(
         Object.entries(next).filter(
@@ -75,7 +79,7 @@ export const useAppSearchParams = ({
         router.push(url, { scroll: false });
       }
     },
-    [values],
+    [router],
   );
 
   return {

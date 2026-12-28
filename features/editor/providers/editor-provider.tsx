@@ -1,6 +1,7 @@
 "use client";
 
 import { useAppSearchParams } from "@/hooks/use-app-search-params";
+import { useSearchParams } from "next/navigation";
 import { useResume } from "@/hooks/use-resume";
 import { Plan } from "@/lib/generated/prisma";
 import { UsageSummaryItem } from "@/lib/subscription";
@@ -22,8 +23,13 @@ function isApplePlatform() {
 }
 
 export default function EditorProvider({ children }: BaseProps) {
-  const [activeMobileMode, setActiveMobileMode] =
-    useState<MobileEditorMode>("edit");
+  // `?tailor=1` comes from "Make a resume for this job": the copy opens with
+  // the Tailor dialog ready, and on phones in the copilot that holds it.
+  const searchParams = useSearchParams();
+  const [tailorOpen, setTailorOpen] = useState(() => searchParams.get("tailor") === "1");
+  const [activeMobileMode, setActiveMobileMode] = useState<MobileEditorMode>(() =>
+    tailorOpen ? "copilot" : "edit",
+  );
   const [activeDesktopWorkspaceTab, setActiveDesktopWorkspaceTab] = useState<
     "edit" | "preview"
   >("edit");
@@ -50,6 +56,14 @@ export default function EditorProvider({ children }: BaseProps) {
 
   useEffect(() => {
     getUserPlanDetails().then((res) => setUsageDetails({ ...res, isLoaded: true }));
+  }, []);
+
+  // Read once: drop it from the address, so a reload doesn't open Tailor again.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("tailor")) return;
+    url.searchParams.delete("tailor");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search);
   }, []);
 
   useEffect(() => {
@@ -226,11 +240,13 @@ export default function EditorProvider({ children }: BaseProps) {
           selectedTemplate: resume.metadata.template,
           colorHex: resume.metadata.colorHex,
           mobileSectionsOpen,
+          tailorOpen,
           setActiveMobileMode,
           setActiveDesktopWorkspaceTab,
           setSelectedTemplate: resume.setTemplate,
           setColorHex: resume.setColorHex,
           setMobileSectionsOpen,
+          setTailorOpen,
           updateResumeMetadata: resume.updateResumeMetadata,
         },
         resumeMetadata: resume.metadata,

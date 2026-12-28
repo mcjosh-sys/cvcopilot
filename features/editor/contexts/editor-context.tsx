@@ -49,11 +49,14 @@ export type EditorContext = {
     selectedTemplate: string;
     colorHex: string;
     mobileSectionsOpen: boolean;
+    /** The copilot's Tailor dialog. Opens on load from `?tailor=1`. */
+    tailorOpen: boolean;
     setActiveMobileMode: (mode: MobileEditorMode) => void;
     setActiveDesktopWorkspaceTab: (tab: "edit" | "preview") => void;
     setSelectedTemplate: (template: string) => void;
     setColorHex: (colorHex: string) => void;
     setMobileSectionsOpen: (open: boolean) => void;
+    setTailorOpen: (open: boolean) => void;
     updateResumeMetadata: (data: Partial<ResumeMetadata>) => void;
   };
   usage: {
@@ -104,11 +107,13 @@ export const EditorContext = createContext<EditorContext>({
     selectedTemplate: "aurora",
     colorHex: "default",
     mobileSectionsOpen: false,
+    tailorOpen: false,
     setActiveMobileMode: () => {},
     setActiveDesktopWorkspaceTab: () => {},
     setSelectedTemplate: () => {},
     setColorHex: () => {},
     setMobileSectionsOpen: () => {},
+    setTailorOpen: () => {},
     updateResumeMetadata: () => {},
   },
   resumeMetadata: {

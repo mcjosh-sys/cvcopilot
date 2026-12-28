@@ -15,7 +15,13 @@ import {
  */
 export type LimitedResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: string; retryAfter?: number };
+  | {
+      ok: false;
+      error: string;
+      retryAfter?: number;
+      /** A plan limit: a higher plan would allow it. */
+      upgrade?: true;
+    };
 
 /** Server: runs the action and returns plan, rate limit and input errors instead of throwing them. */
 export async function returnLimits<T>(
@@ -27,7 +33,10 @@ export async function returnLimits<T>(
     if (isRateLimitError(error)) {
       return { ok: false, error: error.message, retryAfter: error.retryAfter };
     }
-    if (isUpgradeRequiredError(error) || isInputError(error)) {
+    if (isUpgradeRequiredError(error)) {
+      return { ok: false, error: error.message, upgrade: true };
+    }
+    if (isInputError(error)) {
       return { ok: false, error: error.message };
     }
     throw error;

@@ -1,6 +1,8 @@
 "use client";
 
 import { DownloadPdfButton } from "@/components/download-pdf-button";
+import { useResumeJob } from "@/features/applications/hooks/use-resume-job";
+import type { ResumeJob } from "@/features/applications/actions/applications.actions";
 import { useAtsReport } from "@/features/ats/hooks/use-ats-report";
 import { TapeMeasure } from "@/components/tape-measure";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -9,7 +11,8 @@ import { Logo } from "@/components/ui/logo";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useFromNow } from "@/hooks/use-from-now";
 import { cn } from "@/lib/utils";
-import { Download, Loader2, Menu, Redo2, Save, Undo2 } from "lucide-react";
+import { Briefcase, Download, Loader2, Menu, Redo2, Save, Undo2 } from "lucide-react";
+import Link from "next/link";
 import { ComponentProps } from "react";
 import { useEditorContext } from "../contexts/editor-context";
 
@@ -21,8 +24,27 @@ const CHALK_GHOST =
 const CHALK_THEME_TOGGLE =
   "text-chalk hover:bg-chalk/10 hover:text-chalk dark:hover:bg-chalk/10";
 
+/** "For: Role at Company", linking back to the job on the applications board. */
+function JobLink({ job, className }: { job: ResumeJob; className?: string }) {
+  const name = `${job.role} at ${job.company}`;
+  return (
+    <Link
+      href={`/applications?job=${job.id}`}
+      title={`Open ${name} on your applications board`}
+      className={cn(
+        "flex min-w-0 items-center gap-1.5 rounded-sm text-chalk-muted underline-offset-4 transition-colors hover:text-chalk hover:underline",
+        className,
+      )}
+    >
+      <Briefcase className="size-3.5 shrink-0" aria-hidden="true" />
+      <span className="truncate">For: {name}</span>
+    </Link>
+  );
+}
+
 export function EditorShellHeader() {
   const {
+    currentResumeId,
     editorState,
     resumeState: { lastSaved, isSaving, hasUnsavedChanges, flush },
     resumeMetadata: { title },
@@ -34,6 +56,7 @@ export function EditorShellHeader() {
   const { score } = useAtsReport();
   const sidebar = useSidebar();
   const fromNow = useFromNow(lastSaved);
+  const job = useResumeJob(currentResumeId);
 
   const header = steps.find((step) => step.id === "header");
   const headerData = header?.id === "header" ? header.data : undefined;
@@ -96,6 +119,11 @@ export function EditorShellHeader() {
             />
           </div>
         </div>
+        {job && (
+          <div className="border-t border-cloth-line px-3 py-1.5">
+            <JobLink job={job} className="text-xs" />
+          </div>
+        )}
         {/* Opens the copilot, which starts on the ATS check */}
         <button
           type="button"
@@ -119,13 +147,16 @@ export function EditorShellHeader() {
       <header className="bg-cloth fixed inset-x-0 top-0 z-40 hidden h-16 border-b border-cloth-line xm:block">
         <div className="flex h-full items-center justify-between gap-6 px-6">
           <div className="flex min-w-0 items-center gap-4">
-            <Logo link="/dashboard" className="text-chalk" />
-            <div aria-hidden="true" className="h-6 w-px bg-cloth-line" />
+            <Logo link="/dashboard" className="whitespace-nowrap text-chalk" />
+            <div aria-hidden="true" className="h-6 w-px shrink-0 bg-cloth-line" />
             <div className="flex min-w-0 flex-col">
               <p className="max-w-64 truncate text-sm font-semibold leading-tight text-chalk">
                 {resumeName}
               </p>
-              {status}
+              <div className="flex min-w-0 items-center gap-3">
+                {status}
+                {job && <JobLink job={job} className="max-w-64 text-xs leading-4" />}
+              </div>
             </div>
           </div>
 

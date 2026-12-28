@@ -175,3 +175,13 @@ export function appliedAtFor(
   if (appliedAt) return appliedAt;
   return APPLIED_STATUSES.includes(status) ? now : null;
 }
+
+/** Resume titles are capped at this length, as createResume and renameResume cap them. */
+const MAX_RESUME_TITLE_LENGTH = 120;
+
+/** The title of a resume made for a job: "Role at Company". */
+export function resumeTitleFor({ role, company }: { role: string; company: string }): string {
+  const title = `${role.trim()} at ${company.trim()}`;
+  if (title.length <= MAX_RESUME_TITLE_LENGTH) return title;
+  return `${title.slice(0, MAX_RESUME_TITLE_LENGTH - 1).trimEnd()}…`;
+}

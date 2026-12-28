@@ -23,6 +23,7 @@ import { BOARD_COLUMNS, CLOSED_STATUSES, STATUS_HINTS, groupByStatus, toCard } f
 import { ApplicationCard } from "./application-card";
 import { ApplicationDialog, type ResumeOption } from "./application-dialog";
 import { DeleteApplicationDialog } from "./delete-application-dialog";
+import { MakeResumeDialog } from "./make-resume-dialog";
 
 function replaceCard(cards: ApplicationCardData[], card: ApplicationCardData) {
   return cards.some((c) => c.id === card.id)
@@ -82,6 +83,7 @@ export function ApplicationsBoard({
     editId: openJobId,
   });
   const [toDelete, setToDelete] = useState<ApplicationCardData | null>(null);
+  const [resumeFor, setResumeFor] = useState<ApplicationCardData | null>(null);
   const [showClosed, setShowClosed] = useState(false);
 
   const groups = useMemo(() => groupByStatus(cards), [cards]);
@@ -143,6 +145,7 @@ export function ApplicationsBoard({
     today,
     onEdit: (id: string) => setDialog({ open: true, editId: id }),
     onStatusChange: changeStatus,
+    onMakeResume: setResumeFor,
     onDelete: setToDelete,
   };
 
@@ -253,6 +256,7 @@ export function ApplicationsBoard({
         resumes={resumes}
         onSaved={onSaved}
       />
+      <MakeResumeDialog card={resumeFor} resumes={resumes} onClose={() => setResumeFor(null)} />
       <DeleteApplicationDialog
         card={toDelete}
         onCancel={() => setToDelete(null)}
