@@ -103,6 +103,7 @@ model Resume {
   awards          Award[]
   applications    JobApplication[]
   coverLetter     CoverLetter?
+  share           ResumeShare?
 
   isDeleted Boolean @default(false)
 
@@ -400,4 +401,27 @@ model RateLimit {
   @@id([key, windowStart])
   @@index([windowStart])
   @@map("rate_limits")
+}
+
+/// A public, read-only link to one resume, at /r/<slug>.
+model ResumeShare {
+  id     String @id @default(cuid())
+  userId String
+
+  resumeId String @unique
+  resume   Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  /// 12 random letters and digits. A new link gets a new slug; the old one stops working.
+  slug         String    @unique
+  enabled      Boolean   @default(true)
+  /// Leaves phone and email off the shared page and its PDF.
+  hideContact  Boolean   @default(false)
+  viewCount    Int       @default(0)
+  lastViewedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("resume_shares")
 }

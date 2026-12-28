@@ -16,6 +16,13 @@ export const RATE_LIMITS = {
   suggestions: { limit: 5, windowMs: 60_000 },
   import: { limit: 3, windowMs: 60_000 },
   coverLetter: { limit: 5, windowMs: 60_000 },
+  // Shared resumes are public, so their PDFs are limited per visitor IP, per
+  // link and overall: each one starts a browser, and IPs are cheap to rotate.
+  sharePdfIp: { limit: 5, windowMs: 60_000 },
+  sharePdfLink: { limit: 20, windowMs: 60 * 60_000 },
+  sharePdfAll: { limit: 60, windowMs: 60_000 },
+  // A visitor's view of a link counts once per clock hour.
+  shareView: { limit: 1, windowMs: 60 * 60_000 },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
@@ -26,7 +33,8 @@ const KEEP_MS = 24 * 60 * 60 * 1000;
 const PRUNE_RATE = 0.02;
 
 /**
- * Counts one request by this user against the named limit, in fixed windows
+ * Counts one request by this user (or, for the public share routes, this
+ * visitor IP or link) against the named limit, in fixed windows
  * shared by every server instance (the `rate_limits` table). Throws
  * `RateLimitError` when the window is full.
  *
@@ -35,12 +43,12 @@ const PRUNE_RATE = 0.02;
  */
 export async function enforceRateLimit(
   name: RateLimitName,
-  userId: string,
+  subject: string,
   now = new Date(),
 ): Promise<void> {
   const { limit, windowMs } = RATE_LIMITS[name];
   const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
-  const key = `${name}:${userId}`;
+  const key = `${name}:${subject}`;
 
   const increment = () =>
     prisma.rateLimit.updateMany({
