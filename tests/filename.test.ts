@@ -3,6 +3,7 @@ import {
   attachmentDisposition,
   coverLetterPdfFilename,
   filenameFromDisposition,
+  resumeDocxFilename,
   resumePdfFilename,
 } from "@/lib/filename";
 
@@ -30,6 +31,15 @@ describe("resumePdfFilename", () => {
     expect(resumePdfFilename({ firstName: 'A/d\\a:*?"<>|', lastName: "O\u0007k", jobTitle: ["C/C++"] })).toBe(
       "Ada Ok - CC++.pdf",
     );
+  });
+});
+
+describe("resumeDocxFilename", () => {
+  test("the same name as the PDF, as .docx", () => {
+    const resume = { firstName: "Ada", lastName: "Okafor", jobTitle: ["Data Analyst"] };
+    expect(resumeDocxFilename(resume)).toBe("Ada Okafor - Data Analyst.docx");
+    expect(resumePdfFilename(resume)).toBe("Ada Okafor - Data Analyst.pdf");
+    expect(resumeDocxFilename({})).toBe("Resume.docx");
   });
 });
 

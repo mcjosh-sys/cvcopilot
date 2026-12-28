@@ -57,7 +57,12 @@ const ALLOWED_STYLES = new Set([
 
 const LINK_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:"]);
 
-function safeHref(value: string): string | null {
+/**
+ * The link if it's http, https, mailto or tel, else null. Also used for links
+ * that never pass through the sanitizer, such as the Word export's contact
+ * links and project URLs.
+ */
+export function safeHref(value: string): string | null {
   // Browsers ignore whitespace and control characters inside the scheme.
   const href = value.replace(/[\u0000- \u007f]+/g, "");
   try {
