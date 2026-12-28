@@ -21,6 +21,7 @@ mock.module("@/features/ai/providers/factory", () => ({
 const { rewriteResume, tailorResume, convertToBullets } = await import("@/features/ai/actions/rewrite.action");
 const { getAISuggestions } = await import("@/features/ai/actions/suggestion.action");
 const { RATE_LIMITS } = await import("@/lib/rate-limit");
+const { MAX_JOB_DESCRIPTION_LENGTH } = await import("@/features/ai/input-limits");
 
 const used = (feature: string) => tables.usageRecord.find((r) => r.feature === feature)?.count ?? 0;
 
@@ -83,9 +84,33 @@ describe("metered AI actions", () => {
   });
 
   test("bad bullet input is refused before any limit or AI call", async () => {
-    await expect(convertToBullets("x".repeat(50_001))).rejects.toThrow("too long");
+    expect(await convertToBullets("x".repeat(50_001))).toEqual({
+      ok: false,
+      error: "This description is too long to split into bullets.",
+    });
     await expect(convertToBullets(42 as unknown as string)).rejects.toThrow("Invalid description");
     expect(tables.rateLimit).toHaveLength(0);
     expect(providerCalls).toBe(0);
+  });
+
+  test("a job description that's too long or empty is refused before any limit or AI call", async () => {
+    const tooLong = "x".repeat(MAX_JOB_DESCRIPTION_LENGTH + 1);
+    const message =
+      "This job description is too long (20,001 characters). Keep it under 20,000: the role, requirements and responsibilities are enough.";
+    expect(await tailorResume(tooLong, [])).toEqual({ ok: false, error: message });
+    expect(await getAISuggestions([], tooLong)).toEqual({ ok: false, error: message });
+    expect(await tailorResume("  \n ", [])).toEqual({ ok: false, error: "Paste a job description first." });
+    expect(await getAISuggestions([], "")).toEqual({ ok: false, error: "Paste a job description first." });
+    await expect(tailorResume(42 as unknown as string, [])).rejects.toThrow("Invalid job description");
+    await expect(getAISuggestions([], null as unknown as string)).rejects.toThrow("Invalid job description");
+    expect(tables.rateLimit).toHaveLength(0);
+    expect(tables.usageRecord).toHaveLength(0);
+    expect(providerCalls).toBe(0);
+  });
+
+  test("a job description right at the limit goes through", async () => {
+    reply = "[]";
+    expect((await getAISuggestions([], "x".repeat(MAX_JOB_DESCRIPTION_LENGTH))).ok).toBe(true);
+    expect(providerCalls).toBe(1);
   });
 });

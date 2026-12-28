@@ -46,23 +46,3 @@ export function skillGroups<T extends { category?: string | null }>(skills: read
   if (groups.length === 1) groups[0].heading = null;
   return groups;
 }
-
-const sameSkill = (name: unknown) => (typeof name === "string" ? name.trim().toLowerCase() : "");
-
-/**
- * Categories for skills the AI sent back. A skill the resume already had
- * (same name, ignoring case and outer spaces) keeps the category it had, so a
- * rewrite doesn't undo the user's choice. A new or renamed skill gets the AI's
- * category if it is one of ours, otherwise technical; a value the database
- * doesn't know would make the save fail.
- */
-export function keepSkillCategories<T extends { name?: string | null; category?: string | null }>(
-  before: readonly { name?: string | null; category?: string | null }[],
-  after: readonly T[],
-): (T & { category: SkillCategoryId })[] {
-  const known = new Map(before.map((skill) => [sameSkill(skill.name), skill.category]));
-  return after.map((skill) => {
-    const key = sameSkill(skill.name);
-    return { ...skill, category: skillCategory(known.has(key) ? known.get(key) : skill.category) };
-  });
-}

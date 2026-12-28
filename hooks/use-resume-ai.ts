@@ -11,7 +11,7 @@ import { stepsToAIResume } from "@/features/editor/helpers/resume-helpers";
 import { Step } from "@/features/editor/types/editor-resume.type";
 import { unwrapLimited } from "@/lib/action-result";
 import { AppError } from "@/lib/errors";
-import { keepSkillCategories } from "@/lib/skill-categories";
+import { keepLanguageLevels, keepSkillChoices } from "@/features/ai/keep-user-choices";
 import { useAISuggestionStore } from "@/store/ai-suggestions.store";
 import { useState } from "react";
 import { useAlertErrors } from "./use-alert-error";
@@ -19,8 +19,9 @@ import { useAlertErrors } from "./use-alert-error";
 type Status = "idle" | "rewriting" | "suggesting";
 
 /**
- * Puts the sections the AI rewrote into the steps. Skills the resume already
- * had keep their category (see keepSkillCategories).
+ * Puts the sections the AI rewrote into the steps. Skills and languages the
+ * resume already had keep the category and level the user gave them, and new
+ * ones only get values the database stores (see keep-user-choices).
  */
 export function mergeAIResult(steps: Step[], data: AIResume) {
   return steps.map((step) => {
@@ -28,7 +29,16 @@ export function mergeAIResult(steps: Step[], data: AIResume) {
     if (step.id === "skills" && content && Array.isArray(content.skills)) {
       return {
         ...step,
-        data: { ...content, skills: keepSkillCategories(step.data?.skills ?? [], content.skills) },
+        data: { ...content, skills: keepSkillChoices(step.data?.skills ?? [], content.skills) },
+      };
+    }
+    if (step.id === "languages" && content && Array.isArray(content.languages)) {
+      return {
+        ...step,
+        data: {
+          ...content,
+          languages: keepLanguageLevels(step.data?.languages ?? [], content.languages),
+        },
       };
     }
     return { ...step, data: content ?? step.data };

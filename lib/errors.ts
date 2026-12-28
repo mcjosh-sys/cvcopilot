@@ -88,3 +88,19 @@ export class RateLimitError extends Error {
 export function isRateLimitError(err: unknown): err is RateLimitError {
   return err instanceof RateLimitError;
 }
+
+/**
+ * Thrown when what the user entered can't be sent on, such as a job
+ * description that's too long. The message is safe to show.
+ */
+export class InputError extends Error {
+  constructor(message: string) {
+    super(message);
+    Object.setPrototypeOf(this, new.target.prototype);
+    this.name = "InputError";
+  }
+}
+
+export function isInputError(err: unknown): err is InputError {
+  return err instanceof InputError;
+}

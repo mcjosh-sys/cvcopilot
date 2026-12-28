@@ -5,11 +5,10 @@ import type { Step } from "@/features/editor/types/editor-resume.type";
 import type { TemplateResume } from "@/features/editor/components/templates/shared";
 import { fullResume } from "./fixtures-resume";
 
-const { keepSkillCategories, skillCategory, skillGroups } = await import("@/lib/skill-categories");
+const { skillCategory, skillGroups } = await import("@/lib/skill-categories");
 const { RESUME_TEMPLATES } = await import("@/features/editor/resource/templates");
 const { ResumeTemplateRenderer } = await import("@/features/editor/components/resume-template-renderer");
 const { extractStepText } = await import("@/features/editor/components/templates/diff-template");
-const { mergeAIResult } = await import("@/hooks/use-resume-ai");
 const { runWithDom } = await import("@/lib/dom");
 
 const mixed = [
@@ -43,57 +42,6 @@ describe("skillGroups", () => {
       expect(skillCategory(value)).toBe("TECHNICAL");
     }
     expect(skillGroups([{ name: "A" }, { name: "B", category: "TECHNICAL" }, { name: "C", category: "x" }])).toHaveLength(1);
-  });
-});
-
-describe("keepSkillCategories", () => {
-  const before = [{ name: "React", category: "TECHNICAL" }, { name: "Mentoring", category: "OTHER" }, { name: "Go" }];
-
-  test("a skill the resume had keeps its category, matched by name ignoring case and spaces", () => {
-    const after = keepSkillCategories(before, [
-      { name: " mentoring ", category: "SOFT", level: "EXPERT" },
-      { name: "REACT", category: "SOFT" },
-      { name: "Go", category: "SOFT" },
-    ]);
-    expect(after).toEqual([
-      { name: " mentoring ", category: "OTHER", level: "EXPERT" },
-      { name: "REACT", category: "TECHNICAL" },
-      { name: "Go", category: "TECHNICAL" },
-    ]);
-  });
-
-  test("a new skill gets the AI's category when it's one we store, otherwise technical", () => {
-    expect(
-      keepSkillCategories(before, [
-        { name: "Negotiation", category: "SOFT" },
-        { name: "Docker", category: "Technical" },
-        { name: "Chess" },
-      ]).map((s) => s.category),
-    ).toEqual(["SOFT", "TECHNICAL", "TECHNICAL"]);
-  });
-
-  test("an AI rewrite keeps the user's categories and replaces the other sections", () => {
-    const steps = [
-      { id: "summary", data: { summary: "Old" } },
-      { id: "skills", data: { skills: [{ name: "Mentoring", level: "ADVANCED", category: "OTHER" }] } },
-    ] as Step[];
-    const merged = mergeAIResult(steps, [
-      { id: "summary", heading: "Summary", content: { summary: "New" } },
-      {
-        id: "skills",
-        heading: "Skills",
-        content: { skills: [{ name: "Mentoring", level: "EXPERT", category: "SOFT" }, { name: "Coaching", category: "soft" }] },
-      },
-    ] as never);
-    expect(merged.map((s) => s.data)).toEqual([
-      { summary: "New" },
-      {
-        skills: [
-          { name: "Mentoring", level: "EXPERT", category: "OTHER" },
-          { name: "Coaching", category: "TECHNICAL" },
-        ],
-      },
-    ]);
   });
 });
 

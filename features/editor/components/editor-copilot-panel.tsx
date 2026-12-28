@@ -34,6 +34,10 @@ import { toast } from "sonner";
 import { useEditorContext } from "../contexts/editor-context";
 import { applySuggestion } from "../helpers/ai-helpers";
 import { SuggestionList } from "./suggestion-list";
+import {
+  jobDescriptionProblem,
+  MAX_JOB_DESCRIPTION_LENGTH,
+} from "@/features/ai/input-limits";
 
 type EditorCopilotPanelProps = {
   mobile?: boolean;
@@ -101,6 +105,8 @@ export function EditorCopilotPanel({
   const removeSuggestion = useAISuggestionStore((s) => s.removeSuggestion);
 
   const [jobDescription, setJobDescription] = useState(resumeJobDescription);
+  // Too long to send to the AI. The local ATS check still uses all of it.
+  const jobDescriptionTooLong = jobDescription.length > MAX_JOB_DESCRIPTION_LENGTH;
   const {
     status: aiStatus,
     rewrite,
@@ -199,7 +205,7 @@ export function EditorCopilotPanel({
   // Suggestions always get the ATS findings, so both buttons that ask for them
   // produce the same, better-targeted edits.
   const handleAnalyzeAndOptimize = () => {
-    if (!jobDescription.trim()) return;
+    if (!jobDescription.trim() || jobDescriptionTooLong) return;
     if (guardAction("SUGGESTIONS", "Suggestions")) return;
     setActiveTab("suggestions");
     getSuggestions(jobDescription, atsFindingsForAI(atsReport)).then(() => {
@@ -250,8 +256,8 @@ export function EditorCopilotPanel({
   };
 
   const handleTailorJob = async () => {
+    if (!jobDescription.trim() || jobDescriptionTooLong) return;
     setIsTailorModalOpen(false);
-    if (!jobDescription.trim()) return;
     if (guardAction("TAILOR", "Tailor to a job")) return;
     aiModal.open();
     aiModal.setIsLoading(true);
@@ -318,6 +324,12 @@ export function EditorCopilotPanel({
 
   const suggestionUsage = getUsageFor("SUGGESTIONS");
 
+  const jobDescriptionTooLongNote = jobDescriptionTooLong && (
+    <p className="text-xs text-destructive" role="status">
+      {jobDescriptionProblem(jobDescription)}
+    </p>
+  );
+
   // One job description, shown on both the ATS check and Suggestions tabs.
   const jobDescriptionCard = ({ withSuggest }: { withSuggest: boolean }) => (
     <Card className="gap-0 py-0">
@@ -365,11 +377,12 @@ export function EditorCopilotPanel({
           }
           className="max-h-48 resize-none text-sm"
         />
+        {jobDescriptionTooLongNote}
         {withSuggest && (
           <Button
             className="w-full"
             onClick={handleAnalyzeAndOptimize}
-            disabled={isSuggesting || !jobDescription.trim()}
+            disabled={isSuggesting || !jobDescription.trim() || jobDescriptionTooLong}
           >
             {isSuggesting ? (
               <>
@@ -419,6 +432,7 @@ export function EditorCopilotPanel({
             aria-label="Job description"
             className="h-full min-h-40 resize-none"
           />
+          {jobDescriptionTooLongNote}
           <DialogFooter>
             <Button
               variant="outline"
@@ -428,7 +442,7 @@ export function EditorCopilotPanel({
             </Button>
             <Button
               onClick={handleTailorJob}
-              disabled={aiStatus !== "idle" || !jobDescription.trim()}
+              disabled={aiStatus !== "idle" || !jobDescription.trim() || jobDescriptionTooLong}
             >
               <Target className="size-4" />
               Tailor resume

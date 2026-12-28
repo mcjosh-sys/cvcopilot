@@ -13,9 +13,20 @@ type Row = Record<string, unknown>;
 
 type Column = { name: string; type: string; optional: boolean; default?: unknown };
 
+const readSchema = () => readFileSync(join(import.meta.dir, "..", "prisma", "schema.prisma"), "utf8");
+
+/** The values of each enum in prisma/schema.prisma. */
+export function schemaEnums(): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [, name, body] of readSchema().matchAll(/^enum (\w+) \{([\s\S]*?)^\}/gm)) {
+    out[name] = body.split("\n").map((l) => l.trim()).filter((l) => /^\w+$/.test(l));
+  }
+  return out;
+}
+
 /** The scalar columns of each model in prisma/schema.prisma. */
 export function schemaColumns(): Record<string, Column[]> {
-  const schema = readFileSync(join(import.meta.dir, "..", "prisma", "schema.prisma"), "utf8");
+  const schema = readSchema();
   const enums = new Set([...schema.matchAll(/^enum (\w+) \{/gm)].map((m) => m[1]));
   const scalars = new Set(["String", "Int", "Boolean", "DateTime", "Float", ...enums]);
   const models: Record<string, Column[]> = {};
