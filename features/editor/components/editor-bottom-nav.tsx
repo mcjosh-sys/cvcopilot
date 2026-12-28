@@ -2,9 +2,9 @@
 
 import { cn } from "@/lib/utils";
 import { useAISuggestionStore } from "@/store/ai-suggestions.store";
-import { Eye, FileText, ListChecks } from "lucide-react";
+import { Eye, FileText, ListChecks, Mail } from "lucide-react";
 
-export type MobileEditorMode = "edit" | "copilot" | "preview";
+export type MobileEditorMode = "edit" | "copilot" | "preview" | "letter";
 
 type EditorBottomNavProps = {
   activeMode: MobileEditorMode;
@@ -19,6 +19,7 @@ const NAV_ITEMS: Array<{
   { id: "edit", label: "Edit", icon: FileText },
   { id: "copilot", label: "Copilot", icon: ListChecks },
   { id: "preview", label: "Preview", icon: Eye },
+  { id: "letter", label: "Letter", icon: Mail },
 ];
 
 export function EditorBottomNav({
@@ -32,7 +33,7 @@ export function EditorBottomNav({
       aria-label="Editor views"
       className="fixed inset-x-0 bottom-0 z-30 border-t bg-background p-2 xm:left-64 lg:hidden"
     >
-      <div className="grid grid-cols-3 gap-1">
+      <div className="grid grid-cols-4 gap-1">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeMode === item.id;
