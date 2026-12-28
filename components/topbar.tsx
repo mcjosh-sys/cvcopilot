@@ -1,6 +1,12 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
+import {
+  MobileMenu,
+  MobileMenuContent,
+  MobileMenuItem,
+  MobileMenuTrigger,
+} from "@/components/ui/mobile-menu";
 import { getCurrentPlan } from "@/features/ai/actions/usage.action";
 import { UserButton } from "@clerk/nextjs";
 import { CreditCard } from "lucide-react";
@@ -8,6 +14,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ThemeToggle } from "./theme-toggle";
+import { cn } from "@/lib/utils";
+
+/** The signed-in sections, and the paths each one covers. */
+const NAV = [
+  { name: "Resumes", href: "/dashboard", paths: ["/dashboard", "/resumes"] },
+  { name: "Applications", href: "/applications", paths: ["/applications"] },
+];
+
+const isCurrent = (pathname: string, paths: string[]) =>
+  paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 
 function PlanBadge() {
   const [plan, setPlan] = useState<"FREE" | "PRO" | "TEAM" | null>(null);
@@ -44,7 +60,28 @@ export function Topbar() {
         aria-label="Main"
         className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6"
       >
-        <Logo link="/dashboard" className="text-chalk" />
+        <div className="flex items-center gap-8">
+          <Logo link="/dashboard" className="text-chalk" />
+          <ul className="hidden items-center gap-6 md:flex">
+            {NAV.map((item) => {
+              const current = isCurrent(pathname, item.paths);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={current ? "page" : undefined}
+                    className={cn(
+                      "text-[0.95rem] font-medium underline-offset-[6px] hover:text-chalk hover:underline",
+                      current ? "text-chalk underline" : "text-chalk-muted",
+                    )}
+                  >
+                    {item.name}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
           <PlanBadge />
@@ -77,6 +114,30 @@ export function Topbar() {
               />
             </UserButton.MenuItems>
           </UserButton>
+          <MobileMenu>
+            <MobileMenuTrigger className="text-chalk hover:bg-chalk/10 hover:text-chalk" />
+            <MobileMenuContent>
+              <div className="space-y-1">
+                {NAV.map((item) => {
+                  const current = isCurrent(pathname, item.paths);
+                  return (
+                    <MobileMenuItem key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={current ? "page" : undefined}
+                        className={cn(
+                          "block rounded-md px-3 py-2 hover:bg-accent",
+                          current && "bg-accent font-semibold",
+                        )}
+                      >
+                        {item.name}
+                      </Link>
+                    </MobileMenuItem>
+                  );
+                })}
+              </div>
+            </MobileMenuContent>
+          </MobileMenu>
         </div>
       </nav>
     </header>
