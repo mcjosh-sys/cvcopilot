@@ -132,6 +132,11 @@ export const MobileMenuTrigger: React.FC<
   );
 };
 
+/**
+ * The panel opens below the header that holds it; the backdrop goes on the
+ * body at z-40. The header needs a z-index above 40, or the backdrop covers
+ * the panel and every tap on it just closes the menu.
+ */
 export const MobileMenuContent: React.FC<{ children?: React.ReactNode }> = ({
   children,
 }) => {
