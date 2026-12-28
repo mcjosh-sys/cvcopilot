@@ -16,6 +16,7 @@ import { getUserId } from "@/server/action";
 import { deletePhoto, uploadPhoto } from "@/server/images";
 import { analyzeResume } from "@/features/ats/engine/analyze";
 import { parseResumeToTemplateResume } from "@/features/editor/helpers/resume-helpers";
+import { RESUME_LISTS } from "@/features/resume/helpers/resume-lists";
 import {
   CHILD_LISTS,
   changedLists,
@@ -57,31 +58,6 @@ export type RawResume = {
   updatedAt?: Date;
   createdAt?: Date;
 };
-
-const RESUME_LISTS = {
-  workExperiences: true,
-  educations: true,
-  otherFields: {
-    orderBy: { order: "asc" },
-  },
-  sections: {
-    orderBy: { order: "asc" },
-  },
-  links: true,
-  skills: true,
-  projects: {
-    orderBy: { order: "asc" },
-  },
-  certifications: {
-    orderBy: { order: "asc" },
-  },
-  awards: {
-    orderBy: { order: "asc" },
-  },
-  languages: {
-    orderBy: { order: "asc" },
-  },
-} satisfies Prisma.ResumeInclude;
 
 /** A resume `userId` owns, with its lists. Deleted resumes count as not found. */
 function findOwnedResume(userId: string, id: string) {

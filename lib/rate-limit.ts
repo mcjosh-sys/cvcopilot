@@ -4,10 +4,12 @@ import { RateLimitError } from "@/lib/errors";
 /**
  * Short-term limits per user, on top of the monthly AI quotas. They stop
  * loops and bursts: retries after failed AI replies (which don't use up a
- * credit) and repeated PDF downloads, which each start a browser.
+ * credit) and repeated PDF downloads, which each start a browser. Adding job
+ * applications has no plan limit, so this one stops scripted floods.
  */
 export const RATE_LIMITS = {
   pdf: { limit: 5, windowMs: 60_000 },
+  applications: { limit: 30, windowMs: 60_000 },
   bullets: { limit: 10, windowMs: 60_000 },
   rewrite: { limit: 5, windowMs: 60_000 },
   tailor: { limit: 5, windowMs: 60_000 },

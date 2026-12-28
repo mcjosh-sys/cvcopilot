@@ -61,6 +61,16 @@ enum LanguageLevel {
   NATIVE
 }
 
+/// Where a job application stands. SAVED: found it, not applied yet.
+enum ApplicationStatus {
+  SAVED
+  APPLIED
+  INTERVIEW
+  OFFER
+  REJECTED
+  WITHDRAWN
+}
+
 model Resume {
   id              String           @id @default(cuid())
   userId          String
@@ -90,6 +100,7 @@ model Resume {
   projects        Project[]
   certifications  Certification[]
   awards          Award[]
+  applications    JobApplication[]
 
   isDeleted Boolean @default(false)
 
@@ -326,6 +337,34 @@ model UsageRecord {
   @@index([userId])
   @@index([userId, feature])
   @@map("usage_records")
+}
+
+/// A job the user is applying for, on the applications board. See features/applications.
+model JobApplication {
+  id     String @id @default(cuid())
+  userId String
+
+  company        String
+  role           String
+  url            String?
+  jobDescription String            @default("")
+  status         ApplicationStatus @default(SAVED)
+  deadline       DateTime? // a calendar date, stored as midnight UTC
+  appliedAt      DateTime? // set the first time the status moves to APPLIED or past it
+  notes          String            @default("")
+
+  // The resume used for this job. Deleting the resume unlinks it; a
+  // soft-deleted resume counts as none.
+  resumeId String?
+  resume   Resume? @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, deadline])
+  @@index([resumeId])
+  @@map("job_applications")
 }
 
 /// Requests per key (feature and user) in fixed time windows. See lib/rate-limit.ts.
