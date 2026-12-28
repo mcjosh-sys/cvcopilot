@@ -64,6 +64,12 @@ export type AtsOptions = {
   now?: Date;
 };
 
+/**
+ * Fewer terms than this and the posting gives too little to measure against,
+ * so the keyword check only notes it and no match percentage is shown.
+ */
+export const MIN_JOB_TERMS = 3;
+
 const CATEGORY_LABELS: Record<AtsCategoryId, string> = {
   contact: "Contact details",
   structure: "Sections and layout",
@@ -485,7 +491,7 @@ export function analyzeResume(resume: TemplateResume, options: AtsOptions = {}):
     const coverage = totalWeight > 0 ? matchedWeight / totalWeight : 0;
     job = { title: parsed.title, keywords, coverage };
 
-    if (keywords.length < 3) {
+    if (keywords.length < MIN_JOB_TERMS) {
       add({ id: "keywords", category: "match", status: "info", title: "Job keywords", detail: "Couldn't pick out enough specific skills from this job description. Paste the full posting, including its requirements.", points: 0, maxPoints: 0 });
     } else {
       const missingCore = keywords.filter((k) => !k.matched && k.importance === "core");

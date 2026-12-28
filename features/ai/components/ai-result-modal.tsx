@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AISuggestion } from "@/features/ai/prompts/suggestion.prompt";
+import { JobMatchChangeSummary } from "@/features/ats/components/job-match-change";
+import type { JobMatchChange } from "@/features/ats/engine/job-match";
 import { DiffTemplate } from "@/features/editor/components/templates/diff-template";
 import { Step } from "@/features/editor/types/editor-resume.type";
 import { Modal } from "@/hooks/use-modal";
@@ -35,6 +37,8 @@ export type AIResultModalData = {
   originalSteps: Step[];
   newSteps?: Step[];
   suggestions?: AISuggestion[];
+  /** Keyword match with the job before and after, for a tailored rewrite. */
+  jobMatch?: JobMatchChange | null;
 };
 
 type AIResultModalProps = {
@@ -102,6 +106,8 @@ export function AIResultModal({ modal, onAccept }: AIResultModalProps) {
 
           {!isLoading && data && (
             <>
+              {data.jobMatch && <JobMatchChangeSummary change={data.jobMatch} />}
+
               {/* Legend */}
               <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
