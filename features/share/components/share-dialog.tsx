@@ -26,7 +26,6 @@ import { env } from "@/env";
 import { useFromNow } from "@/hooks/use-from-now";
 import { downloadObject } from "@/lib/utils";
 import { Copy, Download, Send } from "lucide-react";
-import QRCode from "qrcode";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -41,6 +40,9 @@ const FAILED = "Couldn't change the link. Check your connection and try again.";
 
 /** The QR code's dark squares: the cloth navy, which scans like black. */
 const QR_INK = "#1b2540";
+
+/** Loaded once a link is on, so the editor and resume cards don't carry it. */
+const loadQr = () => import("qrcode");
 
 /** The address anyone can open. Always the app's own, never a preview's. */
 export const shareUrl = (slug: string) =>
@@ -97,7 +99,8 @@ function ShareDialogBody({
     undefined,
   );
   const [id, setId] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  // Why the link couldn't load: the resume isn't saved yet, or a request failed.
+  const [failed, setFailed] = useState<"unsaved" | "error" | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
   const [qrSvg, setQrSvg] = useState("");
@@ -108,13 +111,17 @@ function ShareDialogBody({
     (async () => {
       try {
         const target = prepare ? await prepare() : (resumeId ?? null);
-        if (!target) throw new Error("No resume to share");
+        if (!target) {
+          // A brand-new editor with nothing typed yet has no resume to share.
+          if (current) setFailed("unsaved");
+          return;
+        }
         const loaded = await getShare(target);
         if (!current) return;
         setId(target);
         setShare(loaded);
       } catch {
-        if (current) setFailed(true);
+        if (current) setFailed("error");
       }
     })();
     return () => {
@@ -128,12 +135,15 @@ function ShareDialogBody({
   useEffect(() => {
     if (!url) return;
     let current = true;
-    QRCode.toString(url, {
-      type: "svg",
-      margin: 1,
-      errorCorrectionLevel: "M",
-      color: { dark: QR_INK, light: "#ffffff" },
-    })
+    loadQr()
+      .then((qr) =>
+        qr.toString(url, {
+          type: "svg",
+          margin: 1,
+          errorCorrectionLevel: "M",
+          color: { dark: QR_INK, light: "#ffffff" },
+        }),
+      )
       .then((svg) => current && setQrSvg(svg))
       .catch(() => current && setQrSvg(""));
     return () => {
@@ -180,7 +190,8 @@ function ShareDialogBody({
 
   const downloadQr = async () => {
     try {
-      const dataUrl = await QRCode.toDataURL(url, {
+      const qr = await loadQr();
+      const dataUrl = await qr.toDataURL(url, {
         width: 1024,
         margin: 2,
         errorCorrectionLevel: "M",
@@ -197,7 +208,12 @@ function ShareDialogBody({
   return (
     <>
       <div className="space-y-6 px-6 py-5">
-        {failed ? (
+        {failed === "unsaved" ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Add a few details first. Once the resume is saved, you can share
+            it.
+          </p>
+        ) : failed ? (
           <p role="alert" className="text-sm text-destructive">
             Couldn&apos;t load the link. Close this and try again.
           </p>
@@ -214,9 +230,7 @@ function ShareDialogBody({
           <>
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
-                <Label htmlFor={ids.enabled}>
-                  Link {share?.enabled ? "on" : "off"}
-                </Label>
+                <Label htmlFor={ids.enabled}>Share link</Label>
                 <p className="text-sm text-muted-foreground">
                   {share?.enabled
                     ? "Turn it off and the link shows a page that isn't found."
