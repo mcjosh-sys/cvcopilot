@@ -172,7 +172,9 @@ function ShareDialogBody({
         ids.link,
       ) as HTMLInputElement | null;
       input?.select();
-      toast.message("Press copy to take the link.");
+      toast.message(
+        "Couldn't copy it for you. The link is selected, so copy it from the box.",
+      );
     }
   };
 
