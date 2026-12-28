@@ -17,18 +17,21 @@ export const AI_LIMITS: Record<Plan, Record<AIFeature, number>> = {
     TAILOR: 0,
     SUGGESTIONS: 1,
     BULLETS: 20,
+    IMPORT: 2,
   },
   PRO: {
     REWRITE: 10,
     TAILOR: 10,
     SUGGESTIONS: 20,
     BULLETS: 300,
+    IMPORT: 20,
   },
   TEAM: {
     REWRITE: 10,
     TAILOR: 10,
     SUGGESTIONS: 20,
     BULLETS: 300,
+    IMPORT: 20,
   },
 };
 
@@ -37,4 +40,5 @@ export const AI_FEATURE_LABELS: Record<AIFeature, string> = {
   TAILOR: "AI Tailor to Job",
   SUGGESTIONS: "AI Suggestions",
   BULLETS: "AI Bullet Converter",
+  IMPORT: "CV import",
 };

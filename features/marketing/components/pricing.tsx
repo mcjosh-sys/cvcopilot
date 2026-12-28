@@ -14,6 +14,7 @@ const FREE_FEATURES = [
   "ATS check with job keyword match",
   "20 bullet point conversions per month",
   "1 Suggestions run per month",
+  "2 CV imports per month",
   "Custom sections",
 ];
 
@@ -28,6 +29,7 @@ const PRO_FEATURES = [
   "10 tailor-to-job runs per month",
   "20 Suggestions runs per month",
   "300 bullet point conversions per month",
+  "20 CV imports per month",
 ];
 
 type Interval = "monthly" | "annual";

@@ -12,6 +12,7 @@ export const RATE_LIMITS = {
   rewrite: { limit: 5, windowMs: 60_000 },
   tailor: { limit: 5, windowMs: 60_000 },
   suggestions: { limit: 5, windowMs: 60_000 },
+  import: { limit: 3, windowMs: 60_000 },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
