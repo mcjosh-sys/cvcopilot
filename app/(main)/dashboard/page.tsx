@@ -1,5 +1,7 @@
 import { PageWrapper } from "@/components/page-wrapper";
 import { PaymentToast } from "@/components/payment-toast";
+import { getNextDeadlines } from "@/features/applications/actions/applications.actions";
+import { NextDeadlines } from "@/features/applications/components/next-deadlines";
 import { getUserResumes } from "@/features/resume/actions/resume.actions";
 import { CreateResumeCard } from "@/features/resume/components/create-resume-card";
 import { ResumesList } from "@/features/resume/components/resumes-list";
@@ -13,7 +15,8 @@ export default async function DashboardPage() {
   const isFirstSignIn =
     !user.lastSignInAt || user.createdAt === user.lastSignInAt;
 
-  const recentResumes = await getUserResumes(4);
+  // A few spare deadlines: the page drops ones already past in the viewer's time zone.
+  const [recentResumes, deadlines] = await Promise.all([getUserResumes(4), getNextDeadlines(6)]);
 
   const greeting = isFirstSignIn ? "Welcome" : "Welcome back";
   const name = user.firstName ? `, ${user.firstName}` : "";
@@ -57,6 +60,8 @@ export default async function DashboardPage() {
         </div>
         <ResumesList resumes={recentResumes} view="list" />
       </section>
+
+      <NextDeadlines deadlines={deadlines} />
     </PageWrapper>
   );
 }
