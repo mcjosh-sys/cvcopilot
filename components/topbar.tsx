@@ -55,7 +55,9 @@ export function Topbar() {
   const isEditorRoute = pathname.startsWith("/editor");
   if (isEditorRoute) return null;
   return (
-    <header className="bg-cloth sticky top-0 z-20 border-b border-cloth-line">
+    // Above the mobile menu's backdrop (z-40), as the site nav is, so the
+    // menu panel inside the header can be tapped.
+    <header className="bg-cloth sticky top-0 z-50 border-b border-cloth-line">
       <nav
         aria-label="Main"
         className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6"
