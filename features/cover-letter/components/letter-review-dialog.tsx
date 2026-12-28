@@ -36,7 +36,10 @@ export function LetterReviewDialog({
     <Dialog open={draft !== null} onOpenChange={(open) => !open && onDiscard()}>
       <DialogContent
         className="flex max-h-[92dvh] flex-col gap-0 p-0 sm:max-w-2xl"
+        // The draft cost a credit, so a stray click or Escape doesn't throw it
+        // away: it goes only with Discard or the close button.
         onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
       >
         <DialogHeader className="border-b px-6 pt-6 pb-4">
           <DialogTitle className="text-xl">Your new cover letter</DialogTitle>

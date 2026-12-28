@@ -171,12 +171,13 @@ export function normalizeLetterDraft(raw: unknown): string {
 }
 
 /** Keys that hold bookkeeping, never anything a letter could cite. */
-const NOT_MATERIAL = /^(id|resumeId|userId|order|enabled|icon|level|createdAt|updatedAt|date)$|Date$/;
+const NOT_MATERIAL =
+  /^(id|resumeId|userId|order|enabled|icon|level|category|createdAt|updatedAt|date)$|Date$/;
 
 /**
  * Whether the resume, as the AI sees it, says anything a letter could be
- * written from: some text in a shown section. Ids, dates and levels alone
- * don't count, and neither does an empty rich-text paragraph.
+ * written from: some text in a shown section. Ids, dates, levels and skill
+ * categories alone don't count, and neither does an empty rich-text paragraph.
  */
 export function resumeHasMaterial(resume: { content: unknown }[]): boolean {
   const hasText = (value: unknown, key = ""): boolean => {

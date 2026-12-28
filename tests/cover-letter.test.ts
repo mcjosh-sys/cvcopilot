@@ -109,7 +109,7 @@ describe("resumeHasMaterial", () => {
       resumeHasMaterial([
         { content: { summary: "<p><br></p>" } },
         { content: { workExperiences: [] } },
-        { content: { skills: [{ id: "s1", name: "  ", level: "Expert" }] } },
+        { content: { skills: [{ id: "s1", name: "  ", level: "Expert", category: "TECHNICAL" }] } },
         { content: { educations: [{ id: "e1", resumeId: "r1", startDate: "2020-09", endDate: "&nbsp;" }] } },
       ]),
     ).toBe(false);

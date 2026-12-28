@@ -160,7 +160,8 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
   const saving = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useUnloadWarning(status === "unsaved" || status === "saving");
+  // A failed save leaves the edits only in this tab, so closing it warns too.
+  useUnloadWarning(status !== "saved");
 
   const save = async () => {
     if (saving.current) return;
@@ -205,9 +206,15 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
     timer.current = setTimeout(() => void save(), SAVE_DELAY_MS);
   };
 
+  // The "Letter replaced" toast. Its Undo belongs to this editor, so it goes
+  // when the editor does: an undo from a closed view would be overwritten by
+  // the next edit in the reopened one.
+  const undoToast = useRef<string | number | null>(null);
+
   // Leaving the view saves what's left.
   useEffect(() => {
     return () => {
+      if (undoToast.current !== null) toast.dismiss(undoToast.current);
       if (timer.current) clearTimeout(timer.current);
       const key = JSON.stringify(latest.current);
       if (key !== saved.current && !saving.current) {
@@ -254,7 +261,9 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
     setDraft(null);
     update({ body });
     if (previous.trim()) {
-      toast.success("Letter replaced", {
+      // Only the newest replacement can be undone.
+      if (undoToast.current !== null) toast.dismiss(undoToast.current);
+      undoToast.current = toast.success("Letter replaced", {
         action: { label: "Undo", onClick: () => update({ body: previous }) },
       });
     }
