@@ -19,6 +19,7 @@ enum AIFeature {
   SUGGESTIONS
   BULLETS
   IMPORT
+  COVER_LETTER
 }
 
 enum SectionType {
@@ -101,6 +102,7 @@ model Resume {
   certifications  Certification[]
   awards          Award[]
   applications    JobApplication[]
+  coverLetter     CoverLetter?
 
   isDeleted Boolean @default(false)
 
@@ -337,6 +339,28 @@ model UsageRecord {
   @@index([userId])
   @@index([userId, feature])
   @@map("usage_records")
+}
+
+/// A resume's cover letter, at most one per resume. See features/cover-letter.
+model CoverLetter {
+  id     String @id @default(cuid())
+  userId String
+
+  resumeId String @unique
+  resume   Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+
+  company        String @default("")
+  role           String @default("")
+  /// The name after "Dear"; empty for "Dear Hiring Manager".
+  recipient      String @default("")
+  /// Paragraphs of plain text separated by a blank line.
+  body           String @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("cover_letters")
 }
 
 /// A job the user is applying for, on the applications board. See features/applications.

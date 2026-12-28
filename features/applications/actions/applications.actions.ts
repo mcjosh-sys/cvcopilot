@@ -3,7 +3,7 @@
 import type { TemplateResume } from "@/features/editor/components/templates/shared";
 import { parseResumeToTemplateResume } from "@/features/editor/helpers/resume-helpers";
 import type { RawResume } from "@/features/resume/actions/resume.actions";
-import { writeResumeCopy } from "@/features/resume/helpers/copy-resume";
+import { COPY_SOURCE, writeResumeCopy } from "@/features/resume/helpers/copy-resume";
 import { RESUME_LISTS } from "@/features/resume/helpers/resume-lists";
 import { returnLimits } from "@/lib/action-result";
 import { prisma } from "@/lib/db";
@@ -312,7 +312,7 @@ export async function makeResumeForApplication(applicationId: string, sourceResu
     if (!application) throw new AppError("Application not found", { status: 404 });
     const source = await prisma.resume.findUnique({
       where: { id: sourceResumeId, userId, isDeleted: false },
-      include: RESUME_LISTS,
+      include: COPY_SOURCE,
     });
     if (!source) throw new InputError("That resume isn't available any more. Choose another one.");
     // Copies count toward the plan's resume limit, as Duplicate does.
@@ -325,6 +325,7 @@ export async function makeResumeForApplication(applicationId: string, sourceResu
           jobDescription: application.jobDescription.trim()
             ? application.jobDescription
             : source.jobDescription,
+          letterFor: { company: application.company, role: application.role },
         });
         // Deleted since it was read: throwing rolls the copy back too.
         const { count } = await tx.jobApplication.updateMany({
