@@ -21,9 +21,9 @@ mock.module("@/server/images", () => ({
   },
 }));
 
-const { saveResume, getResume } = await import("@/features/resume/actions/resume.actions");
+const { saveResume, getResume, cloneResume } = await import("@/features/resume/actions/resume.actions");
 const { parseResume, compileResume } = await import("@/features/editor/helpers/resume-helpers");
-const { CHILD_LISTS, COLUMN_DEFAULTS, changedLists, listsOf, rowsToStore } = await import(
+const { CHILD_LISTS, COLUMN_DEFAULTS, changedLists, copyRows, listsOf, rowsToStore } = await import(
   "@/features/resume/helpers/child-rows"
 );
 const { getIconById } = await import("@/features/editor/resource/icons");
@@ -300,5 +300,85 @@ describe("saveResume", () => {
     expect(db.log).toEqual(["resume.updateMany"]);
     expect(db.resume.summary).toBe("<p>Frontend engineer.</p>");
     expect(deletedPhotos).toEqual(["https://utfs.io/f/new-photo"]);
+  });
+});
+
+describe("copyRows", () => {
+  test("gives other fields new ids and points their sections at the new ones", () => {
+    let n = 0;
+    const rows = copyRows(
+      {
+        ...listsOf({}),
+        otherFields: [
+          { id: "f1", resumeId: "r", title: "Volunteering" },
+          { id: "f2", resumeId: "r", title: "Publications" },
+        ],
+        sections: [
+          { id: "s1", resumeId: "r", sectionType: "SUMMARY", otherFieldId: null },
+          { id: "s2", resumeId: "r", sectionType: "OTHER_FIELD", otherFieldId: "f2" },
+          { id: "s3", resumeId: "r", sectionType: "OTHER_FIELD", otherFieldId: "f1" },
+          { id: "s4", resumeId: "r", sectionType: "OTHER_FIELD", otherFieldId: "not_in_this_resume" },
+        ],
+        skills: [{ id: "k1", resumeId: "r", name: "React" }],
+      },
+      () => `new_${++n}`,
+    );
+    expect(rows.otherFields).toEqual([
+      { id: "new_1", title: "Volunteering" },
+      { id: "new_2", title: "Publications" },
+    ]);
+    expect(rows.sections).toEqual([
+      { sectionType: "SUMMARY", otherFieldId: null },
+      { sectionType: "OTHER_FIELD", otherFieldId: "new_2" },
+      { sectionType: "OTHER_FIELD", otherFieldId: "new_1" },
+      { sectionType: "OTHER_FIELD", otherFieldId: null },
+    ]);
+    expect(rows.skills).toEqual([{ name: "React" }]);
+  });
+});
+
+describe("cloneResume", () => {
+  beforeEach(async () => {
+    db = fakeResumeDb();
+    await saveResume(compileResume(parseResume(seed)) as RawResume);
+    db.resume.title = "Frontend CV";
+    db.log.length = 0;
+  });
+
+  /** A list's rows without the columns a copy changes. */
+  const content = (rows: Row[]) =>
+    rows.map((row) => {
+      const rest = { ...row };
+      for (const key of ["id", "resumeId", "otherFieldId"]) delete rest[key];
+      return rest;
+    });
+
+  test("the copy has every row, and its custom section points at its own copy of the field", async () => {
+    const result = await cloneResume("resume_1");
+    expect(result.ok).toBe(true);
+    const copyId = (result as { id: string }).id;
+    expect(copyId).not.toBe("resume_1");
+
+    const source = db.rowsOf("resume_1");
+    const copy = db.rowsOf(copyId);
+    for (const list of CHILD_LISTS) {
+      expect({ list, rows: content(copy[list]) }).toEqual({ list, rows: content(source[list]) });
+    }
+
+    expect(copy.otherFields).toHaveLength(1);
+    const field = copy.otherFields[0];
+    expect(field.id).not.toBe("field_1");
+    expect(copy.sections.filter((s) => s.otherFieldId).map((s) => [s.title, s.otherFieldId])).toEqual([
+      ["Volunteering", field.id],
+    ]);
+    // The original keeps its own field.
+    expect(source.sections.filter((s) => s.otherFieldId).map((s) => s.otherFieldId)).toEqual(["field_1"]);
+  });
+
+  test("the copy belongs to the same user and is titled as a copy", async () => {
+    const result = await cloneResume("resume_1");
+    expect(db.created).toEqual([
+      expect.objectContaining({ id: (result as { id: string }).id, userId: "user_1", title: "Copy of Frontend CV" }),
+    ]);
   });
 });

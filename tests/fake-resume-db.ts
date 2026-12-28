@@ -100,7 +100,8 @@ export type FakeResumeDb = ReturnType<typeof fakeResumeDb>;
 /**
  * One stored resume, `resume_1` owned by `user_1`, and a Prisma-shaped client
  * over it. `beforeTransaction` runs before each transaction starts, so a test
- * can change the stored resume between the read and the write.
+ * can change the stored resume between the read and the write. Resumes the
+ * code creates go in `created`; their rows share `lists` with resume_1's.
  */
 export function fakeResumeDb() {
   let updatedAt = new Date("2026-12-01T10:00:00.000Z");
@@ -115,6 +116,7 @@ export function fakeResumeDb() {
     ChildList,
     Row[]
   >;
+  const created: Row[] = [];
   const log: WriteLog = [];
   const hooks = { beforeTransaction: [] as (() => void)[] };
 
@@ -123,10 +125,58 @@ export function fakeResumeDb() {
     resume.updatedAt = updatedAt;
   };
 
-  const snapshot = () => ({
-    ...resume,
-    ...Object.fromEntries(CHILD_LISTS.map((list) => [list, lists[list].map((row) => ({ ...row }))])),
-  });
+  /** A resume's rows in every list. */
+  const rowsOf = (resumeId: string) =>
+    Object.fromEntries(
+      CHILD_LISTS.map((list) => [
+        list,
+        lists[list].filter((row) => row.resumeId === resumeId).map((row) => ({ ...row })),
+      ]),
+    ) as Record<ChildList, Row[]>;
+
+  const snapshot = () => ({ ...resume, ...rowsOf("resume_1") });
+
+  /** Stores rows the way Postgres would, with the constraints on sections. */
+  const insert = (list: ChildList, inputs: Row[]) => {
+    for (const input of inputs) {
+      const row = storeRow(list, input);
+      if (list === "sections" && row.otherFieldId) {
+        if (!lists.otherFields.some((f) => f.id === row.otherFieldId)) {
+          throw new Error("Foreign key constraint violated: sections_otherFieldId_fkey");
+        }
+        if (lists.sections.some((s) => s.otherFieldId === row.otherFieldId)) {
+          throw new Error("Unique constraint failed on the fields: (`otherFieldId`)");
+        }
+      }
+      lists[list].push(row);
+    }
+  };
+
+  // Every field the Resume model declares, including jobTitle, a String[].
+  const resumeFields = new Set(
+    (readSchema().match(/^model Resume \{([\s\S]*?)^\}/m)?.[1] ?? "")
+      .split("\n")
+      .map((line) => line.trim().match(/^(\w+)\s/)?.[1])
+      .filter(Boolean),
+  );
+
+  /** resume.create, with nested creates for the lists. */
+  const createResume = async ({ data }: { data: Row; select?: Row }) => {
+    log.push("resume.create");
+    const row: Row = { id: `resume_${nextId++}`, isDeleted: false, updatedAt };
+    for (const [key, value] of Object.entries(data)) {
+      if (value === undefined || (CHILD_LISTS as readonly string[]).includes(key)) continue;
+      if (!resumeFields.has(key)) throw new Error(`Unknown argument \`${key}\` for Resume`);
+      row[key] = value;
+    }
+    // Other fields first, as the CHILD_LISTS order has them.
+    for (const list of CHILD_LISTS) {
+      const nested = data[list] as { create?: Row[] } | undefined;
+      if (nested?.create) insert(list, nested.create.map((input) => ({ ...input, resumeId: row.id })));
+    }
+    created.push(row);
+    return { id: row.id };
+  };
 
   const listDelegate = (list: ChildList) => ({
     deleteMany: async ({ where }: { where: { resumeId: string } }) => {
@@ -142,13 +192,7 @@ export function fakeResumeDb() {
     },
     createMany: async ({ data }: { data: Row[] }) => {
       log.push(`${list}.createMany`);
-      for (const input of data) {
-        const row = storeRow(list, input);
-        if (list === "sections" && row.otherFieldId && !lists.otherFields.some((f) => f.id === row.otherFieldId)) {
-          throw new Error("Foreign key constraint violated: sections_otherFieldId_fkey");
-        }
-        lists[list].push(row);
-      }
+      insert(list, data);
       return { count: data.length };
     },
   });
@@ -170,6 +214,7 @@ export function fakeResumeDb() {
         return { count: 1 };
       },
       findUniqueOrThrow: async () => ({ ...resume }),
+      create: createResume,
     },
     ...Object.fromEntries(Object.entries(DELEGATE_OF).map(([name, list]) => [name, listDelegate(list)])),
   };
@@ -178,6 +223,7 @@ export function fakeResumeDb() {
     resume: {
       findUnique: async ({ where }: { where: Row }) => (matches(where) ? snapshot() : null),
       count: async ({ where }: { where: Row }) => (matches(where) ? 1 : 0),
+      create: createResume,
     },
     $transaction: async <T>(run: (client: typeof tx) => Promise<T>) => {
       hooks.beforeTransaction.shift()?.();
@@ -190,6 +236,8 @@ export function fakeResumeDb() {
     prisma,
     resume,
     lists,
+    created,
+    rowsOf,
     log,
     hooks,
     /** Replaces the stored rows of a list, as another tab's save would. */
