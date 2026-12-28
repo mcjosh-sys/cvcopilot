@@ -1,5 +1,6 @@
 "use server";
 
+import { checkJobDescription } from "@/features/ai/input-limits";
 import { meteredAICall, parseAIReply } from "@/features/ai/metered-call";
 import { returnLimits } from "@/lib/action-result";
 import { AIFeature } from "@/lib/generated/prisma";
@@ -35,6 +36,7 @@ export async function getAISuggestions(
 ) {
   return returnLimits(async () => {
     const userId = await getUserId();
+    checkJobDescription(jobDescription);
     return meteredAICall(userId, AIFeature.SUGGESTIONS, "suggestions", async () => {
       const response = await getMultiProvider().generate(
         buildSuggestionPrompt(jobDescription, resume, cleanAtsContext(atsContext)),

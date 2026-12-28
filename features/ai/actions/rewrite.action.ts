@@ -1,8 +1,12 @@
 "use server";
 
+import {
+  checkJobDescription,
+  MAX_BULLETS_SOURCE_LENGTH,
+} from "@/features/ai/input-limits";
 import { meteredAICall, parseAIReply } from "@/features/ai/metered-call";
 import { returnLimits } from "@/lib/action-result";
-import { AppError } from "@/lib/errors";
+import { AppError, InputError } from "@/lib/errors";
 import { AIFeature } from "@/lib/generated/prisma";
 import { parseAIHTML, parseAIJSON } from "@/lib/utils";
 import { getUserId } from "@/server/action";
@@ -30,6 +34,7 @@ export async function rewriteResume(resume: AIResume) {
 export async function tailorResume(jobDescription: string, resume: AIResume) {
   return returnLimits(async () => {
     const userId = await getUserId();
+    checkJobDescription(jobDescription);
     return meteredAICall(userId, AIFeature.TAILOR, "tailor", async () => {
       const response = await getMultiProvider().generate(
         buildTailorToJobPrompt(jobDescription, resume),
@@ -39,9 +44,6 @@ export async function tailorResume(jobDescription: string, resume: AIResume) {
     });
   });
 }
-
-/** Longest description sent to the AI to split into bullets. */
-const MAX_BULLETS_SOURCE_LENGTH = 50_000;
 
 /**
  * Splits a description into bullets while an AI suggestion is applied. It has
@@ -54,9 +56,7 @@ export async function convertToBullets(content: string) {
       throw new AppError("Invalid description", { status: 400 });
     }
     if (content.length > MAX_BULLETS_SOURCE_LENGTH) {
-      throw new AppError("This description is too long to split into bullets", {
-        status: 400,
-      });
+      throw new InputError("This description is too long to split into bullets.");
     }
     return meteredAICall(userId, AIFeature.BULLETS, "bullets", async () => {
       const response = await getMultiProvider().generate(

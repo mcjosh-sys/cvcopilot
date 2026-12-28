@@ -1,11 +1,13 @@
 import {
   AppError,
+  isInputError,
   isRateLimitError,
   isUpgradeRequiredError,
 } from "@/lib/errors";
 
 /**
- * The result of an action that a plan or rate limit can stop.
+ * The result of an action that a plan or rate limit, or input it can't send
+ * on, can stop.
  *
  * In production, Next.js hides the message of an error thrown by a server
  * action, so the user would only see "something went wrong". Limits are
@@ -15,7 +17,7 @@ export type LimitedResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: string; retryAfter?: number };
 
-/** Server: runs the action and returns plan and rate limit errors instead of throwing them. */
+/** Server: runs the action and returns plan, rate limit and input errors instead of throwing them. */
 export async function returnLimits<T>(
   run: () => Promise<T>,
 ): Promise<LimitedResult<T>> {
@@ -25,7 +27,7 @@ export async function returnLimits<T>(
     if (isRateLimitError(error)) {
       return { ok: false, error: error.message, retryAfter: error.retryAfter };
     }
-    if (isUpgradeRequiredError(error)) {
+    if (isUpgradeRequiredError(error) || isInputError(error)) {
       return { ok: false, error: error.message };
     }
     throw error;

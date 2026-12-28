@@ -90,8 +90,11 @@ describe("convertToBullets", () => {
     expect(providerCalls).toBe(0);
   });
 
-  test("too long or not a string: 400 with no AI call", async () => {
-    await expect(convertToBullets("x".repeat(50_001))).rejects.toThrow("too long");
+  test("too long or not a string: refused with no AI call", async () => {
+    expect(await convertToBullets("x".repeat(50_001))).toEqual({
+      ok: false,
+      error: "This description is too long to split into bullets.",
+    });
     await expect(convertToBullets(42 as unknown as string)).rejects.toThrow("Invalid description");
     expect(providerCalls).toBe(0);
   });
