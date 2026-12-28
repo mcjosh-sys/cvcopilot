@@ -26,7 +26,8 @@ export function LetterPreview({
     <div ref={targetRef} className="relative aspect-210/297 h-fit w-full bg-white text-black shadow-sm ring-1 ring-border">
       <div
         style={{ zoom: (1 / 794) * dimensions.width }}
-        className="resume-preview-container light h-fit w-full p-12"
+        // The PDF's page margins, so the preview breaks lines where the PDF does.
+        className="resume-preview-container light h-fit w-full p-[2cm]"
       >
         <LetterDocument
           template={template}

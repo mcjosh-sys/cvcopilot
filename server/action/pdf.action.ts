@@ -46,7 +46,14 @@ export async function preparePdfPage(page: Page): Promise<void> {
   });
 }
 
-export async function generatePdf(html: string, noMargins: boolean) {
+/**
+ * Page margins. Resumes print close to the edge (templates with their own
+ * edges print with none); a letter gets the margins of a letter.
+ */
+const MARGINS = { none: "0cm", resume: "0.6cm", letter: "2cm" } as const;
+export type PdfMargins = keyof typeof MARGINS;
+
+export async function generatePdf(html: string, margins: PdfMargins) {
   const started = Date.now();
   const browser = await getBrowser();
   const browserMs = Date.now() - started;
@@ -70,7 +77,7 @@ export async function generatePdf(html: string, noMargins: boolean) {
         console.warn(`Images still loading after ${IMAGE_WAIT_MS} ms; printing without them`);
       });
 
-    const margin = noMargins ? "0cm" : "0.6cm";
+    const margin = MARGINS[margins];
 
     const pdfBuffer = await page.pdf({
       format: "A4",

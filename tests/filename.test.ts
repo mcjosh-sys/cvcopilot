@@ -1,9 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import {
   attachmentDisposition,
+  coverLetterPdfFilename,
   filenameFromDisposition,
   resumePdfFilename,
 } from "@/lib/filename";
+
+describe("coverLetterPdfFilename", () => {
+  test("the name, then Cover letter", () => {
+    expect(coverLetterPdfFilename({ firstName: "Ada", lastName: "Okafor" })).toBe("Ada Okafor - Cover letter.pdf");
+    expect(coverLetterPdfFilename({ firstName: ' A/da ', lastName: null })).toBe("Ada - Cover letter.pdf");
+    expect(coverLetterPdfFilename({})).toBe("Cover letter.pdf");
+  });
+});
 
 describe("resumePdfFilename", () => {
   test("name and job titles", () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { DownloadPdfButton } from "@/components/download-pdf-button";
 import { UpgradePrompt } from "@/components/upgrade-prompt";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,7 +21,7 @@ import { useEditorContext } from "@/features/editor/contexts/editor-context";
 import { stepsToTemplateResume } from "@/features/editor/helpers/resume-helpers";
 import { getTemplateById } from "@/features/editor/resource/templates";
 import useUnloadWarning from "@/hooks/use-unload-warning";
-import { Loader2, Sparkles } from "lucide-react";
+import { Download, Loader2, Sparkles } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -206,6 +207,19 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
     timer.current = setTimeout(() => void save(), SAVE_DELAY_MS);
   };
 
+  // Saves every edit now, for the PDF. Throws if the letter can't be saved.
+  const flushLetter = async () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    // A save can start another for edits made while it ran, so check again.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      while (saving.current) await new Promise((resolve) => setTimeout(resolve, 100));
+      if (JSON.stringify(latest.current) === saved.current) return;
+      await save();
+    }
+    throw new Error("The letter isn't saved");
+  };
+
   // The "Letter replaced" toast. Its Undo belongs to this editor, so it goes
   // when the editor does: an undo from a closed view would be overwritten by
   // the next edit in the reopened one.
@@ -281,10 +295,24 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
           <CardDescription>
             One letter for this resume, in the same look. Changes save as you type.
           </CardDescription>
-          <CardAction>
+          <CardAction className="flex flex-col items-end gap-2">
             <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
               {STATUS_TEXT[status]}
             </p>
+            <DownloadPdfButton
+              file="coverLetter"
+              variant="outline"
+              size="sm"
+              // The PDF prints what's saved: the letter, and the resume's name and contact.
+              prepare={async () => {
+                await flushLetter();
+                return flush();
+              }}
+              disabled={!hasBody}
+            >
+              <Download aria-hidden="true" />
+              Download letter
+            </DownloadPdfButton>
           </CardAction>
         </CardHeader>
 

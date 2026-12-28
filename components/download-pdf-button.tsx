@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { localDay } from "@/lib/local-day";
 import { filenameFromDisposition } from "@/lib/filename";
 import { cn, downloadObject } from "@/lib/utils";
 import { Download, Loader2 } from "lucide-react";
@@ -8,6 +9,8 @@ import { useState, type ComponentProps } from "react";
 import { toast } from "sonner";
 
 type DownloadPdfButtonProps = Omit<ComponentProps<typeof Button>, "onClick"> & {
+  /** Which PDF: the resume (the default) or its cover letter. */
+  file?: "resume" | "coverLetter";
   onSuccess?: () => void;
   onError?: (error: unknown) => void;
 } & (
@@ -29,13 +32,24 @@ const SAVE_ERROR =
 const GENERATE_ERROR =
   "Couldn't create the PDF. Check your connection and download again.";
 
+/** Where each PDF is printed, on the server from what's saved. */
+const PDF_FILES = {
+  resume: { url: (id: string) => `/api/resumes/${id}/pdf`, fallbackName: "resume.pdf" },
+  coverLetter: {
+    // The viewer's date, so the letter is dated the day the preview shows.
+    url: (id: string) => `/api/resumes/${id}/cover-letter/pdf?date=${localDay()}`,
+    fallbackName: "cover-letter.pdf",
+  },
+};
+
 /**
- * Downloads a resume as a PDF, printed on the server from the saved resume
- * (`/api/resumes/[id]/pdf`).
+ * Downloads a resume, or its cover letter, as a PDF printed on the server
+ * from what's saved (`/api/resumes/[id]/pdf`, `/api/resumes/[id]/cover-letter/pdf`).
  */
 export function DownloadPdfButton({
   resumeId,
   prepare,
+  file = "resume",
   onSuccess,
   onError,
   className,
@@ -65,12 +79,21 @@ export function DownloadPdfButton({
         return;
       }
 
-      const response = await fetch(`/api/resumes/${encodeURIComponent(id)}/pdf`);
+      const response = await fetch(PDF_FILES[file].url(encodeURIComponent(id)));
       if (response.status === 429) {
         // Too many downloads in a short time: the server says when to retry.
         const body = await response.json().catch(() => null);
         toast.warning(body?.error || "Too many downloads. Try again in a minute.");
         return;
+      }
+      if (response.status === 404) {
+        // Nothing to print, such as a letter not written yet: the server says what.
+        const body = await response.json().catch(() => null);
+        if (body?.error) {
+          toast.error(body.error);
+          onError?.(new Error(body.error));
+          return;
+        }
       }
       if (!response.ok) {
         throw new Error(`Failed to generate PDF (${response.status})`);
@@ -79,7 +102,7 @@ export function DownloadPdfButton({
       const blob = await response.blob();
       const filename =
         filenameFromDisposition(response.headers.get("Content-Disposition")) ??
-        "resume.pdf";
+        PDF_FILES[file].fallbackName;
       downloadObject(filename, blob);
 
       toast.success("PDF downloaded");

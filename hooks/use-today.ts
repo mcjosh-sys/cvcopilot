@@ -1,4 +1,4 @@
-import { localDay } from "@/features/applications/deadline";
+import { localDay } from "@/lib/local-day";
 import { useSyncExternalStore } from "react";
 
 /** Checked once a minute, so a page left open past midnight moves on. */

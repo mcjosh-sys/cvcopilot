@@ -25,13 +25,15 @@ function isApplePlatform() {
 export default function EditorProvider({ children }: BaseProps) {
   // `?tailor=1` comes from "Make a resume for this job": the copy opens with
   // the Tailor dialog ready, and on phones in the copilot that holds it.
+  // `?view=letter` comes from the board's "Cover letter": it opens that view.
   const searchParams = useSearchParams();
   const [tailorOpen, setTailorOpen] = useState(() => searchParams.get("tailor") === "1");
+  const [opensLetter] = useState(() => !tailorOpen && searchParams.get("view") === "letter");
   const [activeMobileMode, setActiveMobileMode] = useState<MobileEditorMode>(() =>
-    tailorOpen ? "copilot" : "edit",
+    tailorOpen ? "copilot" : opensLetter ? "letter" : "edit",
   );
   const [activeDesktopWorkspaceTab, setActiveDesktopWorkspaceTab] =
-    useState<DesktopWorkspaceTab>("edit");
+    useState<DesktopWorkspaceTab>(() => (opensLetter ? "letter" : "edit"));
   const {
     watchValues: { id: resumeId },
     setValues,
@@ -57,11 +59,13 @@ export default function EditorProvider({ children }: BaseProps) {
     getUserPlanDetails().then((res) => setUsageDetails({ ...res, isLoaded: true }));
   }, []);
 
-  // Read once: drop it from the address, so a reload doesn't open Tailor again.
+  // Read once: drop them from the address, so a reload doesn't open Tailor
+  // again, or the letter after the user has moved on.
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has("tailor")) return;
+    if (!url.searchParams.has("tailor") && !url.searchParams.has("view")) return;
     url.searchParams.delete("tailor");
+    url.searchParams.delete("view");
     window.history.replaceState(window.history.state, "", url.pathname + url.search);
   }, []);
 

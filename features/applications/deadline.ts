@@ -3,15 +3,10 @@
  * viewer's own date, so "due today" means today where the viewer is.
  */
 
-const DAY_MS = 86_400_000;
+// Kept here too for the board's callers; it lives in lib so shared code can use it.
+export { localDay } from "@/lib/local-day";
 
-/** The viewer's date as "YYYY-MM-DD", in their time zone. */
-export function localDay(date = new Date()): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
+const DAY_MS = 86_400_000;
 
 const utc = (day: string) => Date.parse(`${day}T00:00:00.000Z`);
 
