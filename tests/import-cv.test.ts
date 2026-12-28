@@ -125,9 +125,25 @@ describe("normalizeImportedCv", () => {
 
   test("custom section headings in capitals get sentence case, others stay as written", () => {
     const titles = normalizeImportedCv({
-      otherSections: ["VOLUNTEERING", "PUBLICATIONS & TALKS", "Open source", "2024"].map((title) => ({ title, items: ["x"] })),
+      otherSections: [
+        "VOLUNTEERING",
+        "PUBLICATIONS & TALKS",
+        "NYSC",
+        "IT SKILLS",
+        "AWARDS AND HONOURS",
+        "Open source",
+        "2024",
+      ].map((title) => ({ title, items: ["x"] })),
     }).otherSections.map((s) => s.title);
-    expect(titles).toEqual(["Volunteering", "Publications & talks", "Open source", "2024"]);
+    expect(titles).toEqual([
+      "Volunteering",
+      "Publications & talks",
+      "NYSC",
+      "IT skills",
+      "Awards and honours",
+      "Open source",
+      "2024",
+    ]);
   });
 
   test("caps how much it keeps", () => {

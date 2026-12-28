@@ -133,7 +133,7 @@ describe("JobMatchChangeSummary", () => {
     const change = compareJobMatch(score(fullResume), score(withSkills(["React", "TypeScript", "Kubernetes"])))!;
     const html = render(createElement(JobMatchChangeSummary, { change }));
     expect(html).toContain(`From ${change.before.percent}% to ${change.after.percent}%`);
-    expect(html).toContain("Now uses: </dt><dd class=\"inline\">Kubernetes. Check each one is true for you before you accept.</dd>");
+    expect(html).toContain("New to your resume: </dt><dd class=\"inline\">Kubernetes. It wasn&#x27;t anywhere in it before; keep it only if it&#x27;s true for you.</dd>");
     expect(html).toContain("No longer uses: </dt><dd class=\"inline\">GraphQL</dd>");
     expect(html).toMatch(/Still missing: <\/dt><dd class="inline">[^<]*AWS[^<]*\. Add only the ones you can back up\./);
     expect(html).toContain("doesn&#x27;t predict whether you&#x27;ll get the job");
@@ -144,7 +144,7 @@ describe("JobMatchChangeSummary", () => {
     const change = compareJobMatch(score(fullResume), score(fullResume))!;
     const html = render(createElement(JobMatchChangeSummary, { change }));
     expect(html).toContain("The tailored version uses the same terms from the posting.");
-    expect(html).not.toContain("Now uses");
+    expect(html).not.toContain("New to your resume");
     expect(html).not.toContain("No longer uses");
   });
 
