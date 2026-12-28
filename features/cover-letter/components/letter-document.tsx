@@ -44,7 +44,10 @@ export function LetterDocument({
   const addressee = [letter.recipient.trim(), letter.company.trim()].filter(Boolean);
 
   return (
-    <article className="space-y-5 text-[13px] leading-relaxed">
+    // flow-root keeps margins inside: with no name above it, the accent rule's
+    // margin would collapse up to <body>, push it past the page height and
+    // print a blank second page.
+    <article className="flow-root space-y-5 text-[13px] leading-relaxed">
       <TemplateAccentStyle template={template} colorHex={colorHex} />
       <header className="space-y-1">
         {fullName && <p className="text-2xl font-semibold">{fullName}</p>}

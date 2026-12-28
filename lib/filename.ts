@@ -1,18 +1,30 @@
+type Named = { firstName?: string | null; lastName?: string | null };
+
+/** Drops the characters that aren't allowed in file names. */
+const clean = (part: string | null | undefined) =>
+  (part ?? "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim();
+
+/** "First Last - ", or nothing when the resume has no name. */
+const namePrefix = (resume: Named) => {
+  const name = [resume.firstName, resume.lastName].map(clean).filter(Boolean).join(" ");
+  return name ? `${name} - ` : "";
+};
+
 /**
  * The download name for a resume PDF: "First Last - Job title.pdf". Missing
  * parts are left out rather than printed as "null" or "undefined", and
  * characters that aren't allowed in file names are dropped.
  */
-export function resumePdfFilename(resume: {
-  firstName?: string | null;
-  lastName?: string | null;
-  jobTitle?: (string | null | undefined)[] | null;
-}): string {
-  const clean = (part: string | null | undefined) =>
-    (part ?? "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim();
-  const name = [resume.firstName, resume.lastName].map(clean).filter(Boolean).join(" ");
+export function resumePdfFilename(
+  resume: Named & { jobTitle?: (string | null | undefined)[] | null },
+): string {
   const title = (resume.jobTitle ?? []).map(clean).filter(Boolean).join("_") || "Resume";
-  return `${name ? `${name} - ` : ""}${title}.pdf`;
+  return `${namePrefix(resume)}${title}.pdf`;
+}
+
+/** The download name for a cover letter PDF: "First Last - Cover letter.pdf". */
+export function coverLetterPdfFilename(resume: Named): string {
+  return `${namePrefix(resume)}Cover letter.pdf`;
 }
 
 /**

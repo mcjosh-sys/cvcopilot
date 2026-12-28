@@ -16,6 +16,7 @@ import {
   ExternalLink,
   FilePlus2,
   FileText,
+  Mail,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -127,6 +128,14 @@ export function ApplicationCard({
                 <Link href={`/editor?id=${card.resume.id}`}>
                   <FileText aria-hidden="true" />
                   Open resume
+                </Link>
+              </DropdownMenuItem>
+            )}
+            {card.resume && (
+              <DropdownMenuItem asChild>
+                <Link href={`/editor?id=${card.resume.id}&view=letter`}>
+                  <Mail aria-hidden="true" />
+                  Cover letter
                 </Link>
               </DropdownMenuItem>
             )}

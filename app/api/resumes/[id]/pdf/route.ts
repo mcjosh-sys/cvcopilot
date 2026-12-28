@@ -1,14 +1,11 @@
 import { createElement } from "react";
-// app/api/pdf/route.ts
-import { env } from "@/env";
 import { ResumeTemplateRenderer } from "@/features/editor/components/resume-template-renderer";
 import { parseResumeToTemplateResume } from "@/features/editor/helpers/resume-helpers";
 import { getTemplateById } from "@/features/editor/resource/templates";
 import { getResume } from "@/features/resume/actions/resume.actions";
-import { runWithDom } from "@/lib/dom";
 import { isRateLimitError } from "@/lib/errors";
 import { attachmentDisposition, resumePdfFilename } from "@/lib/filename";
-import { renderReactToHtml } from "@/lib/pdf";
+import { printableHtml } from "@/lib/pdf";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { handleRouteError } from "@/lib/utils";
 import { getUserId } from "@/server/action";
@@ -36,28 +33,19 @@ export async function GET(
 
     const resumeData = parseResumeToTemplateResume(resume);
     const templateData = getTemplateById(resume.template);
-    const { renderToString } = await import("react-dom/server");
-
-    const css = await fetch(`${env.NEXT_PUBLIC_APP_URL}/css/main.css`).then(
-      (res) => res.text(),
+    const html = await printableHtml(
+      createElement(
+        "div",
+        { className: "resume-preview-container" },
+        createElement(ResumeTemplateRenderer, {
+          template: templateData,
+          colorHex: resume.colorHex,
+          data: resumeData,
+        }),
+      ),
     );
 
-    const html = runWithDom(() => {
-      const content = renderToString(
-        createElement(
-          "div",
-          { className: "resume-preview-container" },
-          createElement(ResumeTemplateRenderer, {
-            template: templateData,
-            colorHex: resume.colorHex,
-            data: resumeData,
-          }),
-        ),
-      );
-      return renderReactToHtml(css, content);
-    })
-
-    const blob = await generatePdf(html, !!templateData.noMargins);
+    const blob = await generatePdf(html, templateData.noMargins ? "none" : "resume");
 
     const headers = new Headers();
     headers.set("Content-Type", "application/pdf");
