@@ -302,7 +302,8 @@ function ShareDialogBody({
                   <div className="space-y-1">
                     <Label htmlFor={ids.hide}>Hide my phone and email</Label>
                     <p className="text-sm text-muted-foreground">
-                      They&apos;re left off the shared page and its PDF.
+                      They&apos;re left off the shared page and its PDF. Your
+                      name, photo and the rest of the resume still show.
                     </p>
                   </div>
                   <Switch
