@@ -11,9 +11,10 @@ import { Logo } from "@/components/ui/logo";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useFromNow } from "@/hooks/use-from-now";
 import { cn } from "@/lib/utils";
-import { Briefcase, Download, Loader2, Menu, Redo2, Save, Undo2 } from "lucide-react";
+import { ShareDialog } from "@/features/share/components/share-dialog";
+import { Briefcase, Download, Loader2, Menu, Redo2, Save, Share2, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { ComponentProps } from "react";
+import { ComponentProps, useState } from "react";
 import { useEditorContext } from "../contexts/editor-context";
 
 /** Ghost controls on the cloth band: chalk text, faint chalk wash on hover. */
@@ -57,6 +58,7 @@ export function EditorShellHeader() {
   const sidebar = useSidebar();
   const fromNow = useFromNow(lastSaved);
   const job = useResumeJob(currentResumeId);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const header = steps.find((step) => step.id === "header");
   const headerData = header?.id === "header" ? header.data : undefined;
@@ -108,6 +110,17 @@ export function EditorShellHeader() {
               className={CHALK_GHOST}
               iconOnly
             />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Share"
+              title="Share"
+              className={CHALK_GHOST}
+              onClick={() => setShareOpen(true)}
+            >
+              <Share2 aria-hidden="true" />
+            </Button>
             <DownloadPdfButton
               variant="tape"
               size="icon-sm"
@@ -173,6 +186,10 @@ export function EditorShellHeader() {
             <ThemeToggle className={CHALK_THEME_TOGGLE} />
             <UndoRedoButtons showLabels />
             <SaveButton variant="chalk" />
+            <Button type="button" variant="chalk" onClick={() => setShareOpen(true)}>
+              <Share2 className="size-4" aria-hidden="true" />
+              <span>Share</span>
+            </Button>
             <DownloadPdfButton
               variant="tape"
               prepare={flush}
@@ -184,6 +201,9 @@ export function EditorShellHeader() {
           </div>
         </div>
       </header>
+
+      {/* Saves the resume first (flush), so a new one has an id to share. */}
+      <ShareDialog open={shareOpen} onOpenChange={setShareOpen} prepare={flush} />
     </>
   );
 }

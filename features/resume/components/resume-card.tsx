@@ -18,6 +18,7 @@ import {
   Loader2,
   MoreHorizontal,
   Pencil,
+  Share2,
   Trash2,
   Type,
   User,
@@ -27,6 +28,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { cloneResume, deleteResume } from "../actions/resume.actions";
 import { RenameResumeModal } from "./modals/rename-resume-modal";
+import { ShareDialog } from "@/features/share/components/share-dialog";
 
 export type ResumeCardData = {
   id: string;
@@ -92,6 +94,7 @@ export function ResumeCard({
   const [isDeleting, setIsDeleting] = useState(false);
   const [isCloning, setIsCloning] = useState(false);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const [resumeTitle, setResumeTitle] = useState(
     resume.title || "Untitled resume",
   );
@@ -200,6 +203,7 @@ export function ResumeCard({
             isDeleting={isDeleting}
             onEdit={handleEdit}
             onRename={() => setIsRenameOpen(true)}
+            onShare={() => setIsShareOpen(true)}
             onClone={handleClone}
             onDelete={handleDelete}
             download={
@@ -234,6 +238,7 @@ export function ResumeCard({
         </div>
       </Card>
 
+      <ShareDialog open={isShareOpen} onOpenChange={setIsShareOpen} resumeId={resume.id} />
       <RenameResumeModal
         isOpen={isRenameOpen}
         onOpenChange={setIsRenameOpen}
@@ -258,6 +263,7 @@ export function ResumeListItem({
   const [isDeleting, setIsDeleting] = useState(false);
   const [isCloning, setIsCloning] = useState(false);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const [resumeTitle, setResumeTitle] = useState(
     resume.title || "Untitled resume",
   );
@@ -390,6 +396,7 @@ export function ResumeListItem({
             isDeleting={isDeleting}
             onEdit={handleEdit}
             onRename={() => setIsRenameOpen(true)}
+            onShare={() => setIsShareOpen(true)}
             onClone={handleClone}
             onDelete={handleDelete}
             download={
@@ -404,6 +411,7 @@ export function ResumeListItem({
         </div>
       </div>
 
+      <ShareDialog open={isShareOpen} onOpenChange={setIsShareOpen} resumeId={resume.id} />
       <RenameResumeModal
         isOpen={isRenameOpen}
         onOpenChange={setIsRenameOpen}
@@ -427,6 +435,7 @@ function ResumeActionsMenu({
   isDeleting,
   onEdit,
   onRename,
+  onShare,
   onClone,
   onDelete,
   download,
@@ -437,6 +446,7 @@ function ResumeActionsMenu({
   isDeleting: boolean;
   onEdit: () => void;
   onRename: () => void;
+  onShare: () => void;
   onClone: (e: React.MouseEvent) => void;
   onDelete: (e: React.MouseEvent) => void;
   download: React.ReactNode;
@@ -476,6 +486,15 @@ function ResumeActionsMenu({
           {isCloning ? "Duplicating…" : "Duplicate"}
         </DropdownMenuItem>
         {download}
+        <DropdownMenuItem
+          onClick={(e) => {
+            e.stopPropagation();
+            onShare();
+          }}
+        >
+          <Share2 />
+          Share
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
