@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import {
   CalendarClock,
   ExternalLink,
+  FilePlus2,
   FileText,
   MoreHorizontal,
   Pencil,
@@ -49,12 +50,14 @@ export function ApplicationCard({
   today,
   onEdit,
   onStatusChange,
+  onMakeResume,
   onDelete,
 }: {
   card: ApplicationCardData;
   today: string | null;
   onEdit: (id: string) => void;
   onStatusChange: (id: string, status: ApplicationStatus) => void;
+  onMakeResume: (card: ApplicationCardData) => void;
   onDelete: (card: ApplicationCardData) => void;
 }) {
   const appliedAgo = useFromNow(card.appliedAt);
@@ -105,6 +108,12 @@ export function ApplicationCard({
               <Pencil aria-hidden="true" />
               Edit
             </DropdownMenuItem>
+            {open && (
+              <DropdownMenuItem onSelect={() => onMakeResume(card)}>
+                <FilePlus2 aria-hidden="true" />
+                Make a resume for this job
+              </DropdownMenuItem>
+            )}
             {card.url && (
               <DropdownMenuItem asChild>
                 <a href={card.url} target="_blank" rel="noopener noreferrer">
@@ -163,6 +172,16 @@ export function ApplicationCard({
             <FileText className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{card.resume.title}</span>
           </Link>
+        ) : open ? (
+          <button
+            type="button"
+            onClick={() => onMakeResume(card)}
+            className="flex min-w-0 items-center gap-1.5 rounded-sm text-xs font-medium text-mark underline-offset-4 hover:underline"
+          >
+            <FilePlus2 className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">Make a resume</span>
+            <span className="sr-only"> for {name}</span>
+          </button>
         ) : (
           <span className="text-xs text-muted-foreground">No resume linked</span>
         )}

@@ -86,7 +86,7 @@ describe("convertToBullets", () => {
 
   test("no access: the limit message comes back, with no AI call", async () => {
     accessOk = false;
-    expect(await convertToBullets("text")).toEqual({ ok: false, error: "AI Bullet Converter requires a Pro plan." });
+    expect(await convertToBullets("text")).toEqual({ ok: false, error: "AI Bullet Converter requires a Pro plan.", upgrade: true });
     expect(providerCalls).toBe(0);
   });
 

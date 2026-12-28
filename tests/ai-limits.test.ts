@@ -42,7 +42,7 @@ describe("metered AI actions", () => {
 
   test("a plan without the feature gets the message and no AI call", async () => {
     plan = "FREE";
-    expect(await tailorResume("Job", [])).toEqual({ ok: false, error: "AI Tailor to Job requires a Pro plan." });
+    expect(await tailorResume("Job", [])).toEqual({ ok: false, error: "AI Tailor to Job requires a Pro plan.", upgrade: true });
     expect(providerCalls).toBe(0);
   });
 
@@ -53,6 +53,7 @@ describe("metered AI actions", () => {
     expect(await getAISuggestions([], "Job")).toEqual({
       ok: false,
       error: "You've used all 1 AI Suggestions credits for this month.",
+      upgrade: true,
     });
     expect(providerCalls).toBe(1);
   });

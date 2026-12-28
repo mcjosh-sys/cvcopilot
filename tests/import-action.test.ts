@@ -61,6 +61,7 @@ describe("readImportedCv", () => {
     expect(await readImportedCv(CV_TEXT)).toEqual({
       ok: false,
       error: `You've used all ${AI_LIMITS.FREE.IMPORT} CV import credits for this month.`,
+      upgrade: true,
     });
     expect(prompts).toHaveLength(AI_LIMITS.FREE.IMPORT);
     expect(tables.usageRecord.find((r) => r.feature === "SUGGESTIONS")).toBeUndefined();
@@ -82,6 +83,7 @@ describe("readImportedCv", () => {
     expect(await readImportedCv(CV_TEXT)).toEqual({
       ok: false,
       error: "You've reached your 2-resume limit on the Free plan.",
+      upgrade: true,
     });
     expect(prompts).toHaveLength(0);
     expect(used()).toBe(0);

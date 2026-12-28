@@ -163,7 +163,8 @@ export function fakeResumeDb() {
   /** resume.create, with nested creates for the lists. */
   const createResume = async ({ data }: { data: Row; select?: Row }) => {
     log.push("resume.create");
-    const row: Row = { id: `resume_${nextId++}`, isDeleted: false, updatedAt };
+    // Never resume_1, the stored resume.
+    const row: Row = { id: `resume_new_${nextId++}`, isDeleted: false, updatedAt };
     for (const [key, value] of Object.entries(data)) {
       if (value === undefined || (CHILD_LISTS as readonly string[]).includes(key)) continue;
       if (!resumeFields.has(key)) throw new Error(`Unknown argument \`${key}\` for Resume`);
@@ -227,8 +228,24 @@ export function fakeResumeDb() {
     },
     $transaction: async <T>(run: (client: typeof tx) => Promise<T>) => {
       hooks.beforeTransaction.shift()?.();
-      // Writes are applied as they go; a failure leaves them, which no test relies on.
-      return run(tx);
+      // Writes are applied as they go, and a failure undoes them, as Postgres
+      // rolls the transaction back.
+      const before = {
+        resume: { ...resume },
+        updatedAt,
+        lists: Object.fromEntries(CHILD_LISTS.map((list) => [list, [...lists[list]]])),
+        created: created.length,
+      };
+      try {
+        return await run(tx);
+      } catch (error) {
+        for (const key of Object.keys(resume)) delete resume[key];
+        Object.assign(resume, before.resume);
+        updatedAt = before.updatedAt;
+        for (const list of CHILD_LISTS) lists[list] = before.lists[list];
+        created.length = before.created;
+        throw error;
+      }
     },
   };
 

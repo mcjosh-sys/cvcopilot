@@ -3,12 +3,14 @@
 import type { TemplateResume } from "@/features/editor/components/templates/shared";
 import { parseResumeToTemplateResume } from "@/features/editor/helpers/resume-helpers";
 import type { RawResume } from "@/features/resume/actions/resume.actions";
+import { writeResumeCopy } from "@/features/resume/helpers/copy-resume";
 import { RESUME_LISTS } from "@/features/resume/helpers/resume-lists";
 import { returnLimits } from "@/lib/action-result";
 import { prisma } from "@/lib/db";
 import { AppError, InputError } from "@/lib/errors";
 import type { ApplicationStatus, JobApplication } from "@/lib/generated/prisma";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { checkResumeLimit } from "@/lib/subscription";
 import { getUserId } from "@/server/action";
 import {
   APPLICATION_STATUSES,
@@ -17,6 +19,7 @@ import {
   appliedAtFor,
   deadlineString,
   parseApplicationInput,
+  resumeTitleFor,
   type ApplicationData,
   type ApplicationInput,
 } from "../application-fields";
@@ -46,6 +49,9 @@ export type ApplicationCard = Omit<ApplicationDetails, "jobDescription"> & {
   /** How well the linked resume matches the job. Only open applications are scored. */
   match: ApplicationMatch | null;
 };
+
+/** The job a resume was made for, as the editor header names it. */
+export type ResumeJob = { id: string; role: string; company: string };
 
 export type UpcomingDeadline = {
   id: string;
@@ -268,4 +274,67 @@ export async function deleteApplication(id: string): Promise<void> {
   const userId = await getUserId();
   const { count } = await prisma.jobApplication.deleteMany({ where: { id: checkId(id), userId } });
   if (count === 0) throw new AppError("Application not found", { status: 404 });
+}
+
+/**
+ * The job a resume is linked to, for the editor header. A resume linked to
+ * more than one job names the one changed most recently.
+ */
+export async function getResumeJob(resumeId: string): Promise<ResumeJob | null> {
+  const userId = await getUserId();
+  if (typeof resumeId !== "string" || !resumeId) return null;
+  return prisma.jobApplication.findFirst({
+    where: { userId, resumeId },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, role: true, company: true },
+  });
+}
+
+/**
+ * Makes a resume for the job: copies one of the user's resumes, titled
+ * "Role at Company" and holding the job's description (the source's own when
+ * the job has none), and links the copy to the job in place of any resume
+ * linked before. One transaction, so a copy is never left without its link.
+ */
+export async function makeResumeForApplication(applicationId: string, sourceResumeId: string) {
+  return returnLimits(async (): Promise<{ id: string }> => {
+    const userId = await getUserId();
+    const id = checkId(applicationId);
+    if (typeof sourceResumeId !== "string" || !sourceResumeId) {
+      throw new InputError("Choose a resume to start from.");
+    }
+    await enforceRateLimit("applications", userId);
+
+    const application = await prisma.jobApplication.findFirst({
+      where: { id, userId },
+      select: { id: true, role: true, company: true, jobDescription: true },
+    });
+    if (!application) throw new AppError("Application not found", { status: 404 });
+    const source = await prisma.resume.findUnique({
+      where: { id: sourceResumeId, userId, isDeleted: false },
+      include: RESUME_LISTS,
+    });
+    if (!source) throw new InputError("That resume isn't available any more. Choose another one.");
+    // Copies count toward the plan's resume limit, as Duplicate does.
+    await checkResumeLimit(userId);
+
+    return prisma.$transaction(
+      async (tx) => {
+        const copy = await writeResumeCopy(tx, userId, source, {
+          title: resumeTitleFor(application),
+          jobDescription: application.jobDescription.trim()
+            ? application.jobDescription
+            : source.jobDescription,
+        });
+        // Deleted since it was read: throwing rolls the copy back too.
+        const { count } = await tx.jobApplication.updateMany({
+          where: { id: application.id, userId },
+          data: { resumeId: copy.id },
+        });
+        if (count === 0) throw new AppError("Application not found", { status: 404 });
+        return { id: copy.id };
+      },
+      { maxWait: 5_000, timeout: 15_000 },
+    );
+  });
 }

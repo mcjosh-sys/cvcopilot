@@ -90,7 +90,6 @@ export function EditorCopilotPanel({
   mobile = false,
 }: EditorCopilotPanelProps) {
   const [activeTab, setActiveTab] = useState<CopilotTab>("ats");
-  const [isTailorModalOpen, setIsTailorModalOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeFeature, setUpgradeFeature] = useState<string | undefined>();
   const [upgradeUsage, setUpgradeUsage] = useState<
@@ -100,7 +99,12 @@ export function EditorCopilotPanel({
   const {
     usage: { currentPlan, usageSummary, refresh: refreshUsage },
     stepper: { steps, setCurrent, toggleStepEnabled },
-    editorState: { updateResumeMetadata, setActiveMobileMode },
+    editorState: {
+      updateResumeMetadata,
+      setActiveMobileMode,
+      tailorOpen: isTailorModalOpen,
+      setTailorOpen: setIsTailorModalOpen,
+    },
     resumeMetadata: { jobDescription: resumeJobDescription, template },
     history: { undo },
     setSteps,

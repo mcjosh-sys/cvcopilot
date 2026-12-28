@@ -14,18 +14,17 @@ import {
 import { isHexColor } from "@/lib/validation";
 import { getUserId } from "@/server/action";
 import { deletePhoto, uploadPhoto } from "@/server/images";
-import { analyzeResume } from "@/features/ats/engine/analyze";
-import { parseResumeToTemplateResume } from "@/features/editor/helpers/resume-helpers";
 import { RESUME_LISTS } from "@/features/resume/helpers/resume-lists";
 import {
   CHILD_LISTS,
   changedLists,
-  copyRows,
   listsOf,
   rowsToStore,
-  type ChildList,
   type ChildRows,
 } from "@/features/resume/helpers/child-rows";
+import { writeResumeCopy } from "@/features/resume/helpers/copy-resume";
+import { listModel } from "@/features/resume/helpers/list-models";
+import { scoreResume } from "@/features/resume/helpers/score-resume";
 
 export type RawResume = {
   id?: string;
@@ -72,22 +71,6 @@ type StoredResume = NonNullable<Awaited<ReturnType<typeof findOwnedResume>>>;
 /** A resume the user owns. Deleted resumes count as not found. */
 export async function getResume(id: string) {
   return findOwnedResume(await getUserId(), id);
-}
-
-/**
- * The ATS readiness score saved with the resume, computed from the same data
- * the templates render. The editor shows the same number live.
- */
-function scoreResume(data: Partial<RawResume>): number {
-  try {
-    return analyzeResume(parseResumeToTemplateResume(data as RawResume), {
-      templateId: data.template,
-      jobDescription: data.jobDescription,
-    }).score;
-  } catch (error) {
-    console.error("[ats] Could not score resume", error);
-    return 0;
-  }
 }
 
 /**
@@ -208,30 +191,6 @@ async function overwriteResume(
     }
     stored = current;
   }
-}
-
-/** The Prisma model behind each list. */
-const LIST_MODELS = {
-  links: "link",
-  workExperiences: "workExperience",
-  educations: "education",
-  otherFields: "otherField",
-  sections: "section",
-  skills: "skill",
-  projects: "project",
-  certifications: "certification",
-  awards: "award",
-  languages: "language",
-} as const satisfies Record<ChildList, keyof Prisma.TransactionClient>;
-
-/** The two calls a rewrite makes, which every list's model has. */
-type ListModel = {
-  deleteMany(args: { where: { resumeId: string } }): Promise<unknown>;
-  createMany(args: { data: Record<string, unknown>[] }): Promise<unknown>;
-};
-
-function listModel(tx: Prisma.TransactionClient, list: ChildList): ListModel {
-  return tx[LIST_MODELS[list]] as unknown as ListModel;
 }
 
 /**
@@ -378,62 +337,17 @@ export async function deleteResume(id: string) {
 export async function cloneResume(id: string): Promise<ResumeCreationResult> {
   const userId = await getUserId();
 
-  const source = await prisma.resume.findUnique({
-    where: { id, userId, isDeleted: false },
-    include: {
-      workExperiences: true,
-      educations: true,
-      otherFields: { orderBy: { order: "asc" } },
-      sections: { orderBy: { order: "asc" } },
-      links: true,
-      skills: true,
-      projects: { orderBy: { order: "asc" } },
-      certifications: { orderBy: { order: "asc" } },
-      awards: true,
-      languages: { orderBy: { order: "asc" } },
-    },
-  });
-
+  const source = await findOwnedResume(userId, id);
   if (!source) throw new AppError("Resume not found", { status: 404 });
 
   const limitError = await resumeLimitError(userId);
   if (limitError) return { ok: false, error: limitError };
 
-  const rows = copyRows(listsOf(source));
   const clone = await prisma.$transaction(
-    async (tx) => {
-      const created = await tx.resume.create({
-        select: { id: true },
-        data: {
-          userId,
-          title: `Copy of ${source.title ?? "Untitled Resume"}`,
-          description: source.description,
-          template: source.template,
-          colorHex: source.colorHex,
-          borderStyle: source.borderStyle,
-          atsScore: source.atsScore,
-          photoUrl: source.photoUrl,
-          firstName: source.firstName,
-          lastName: source.lastName,
-          jobTitle: source.jobTitle,
-          summary: source.summary,
-          city: source.city,
-          country: source.country,
-          phone: source.phone,
-          email: source.email,
-          jobDescription: source.jobDescription,
-        },
-      });
-      // In CHILD_LISTS order, so the other fields exist before the sections
-      // that point at them.
-      for (const list of CHILD_LISTS) {
-        if (rows[list].length === 0) continue;
-        await listModel(tx, list).createMany({
-          data: rows[list].map((row) => ({ ...row, resumeId: created.id })),
-        });
-      }
-      return created;
-    },
+    (tx) =>
+      writeResumeCopy(tx, userId, source, {
+        title: `Copy of ${source.title ?? "Untitled Resume"}`,
+      }),
     { maxWait: 5_000, timeout: 15_000 },
   );
   return { ok: true, id: clone.id };
