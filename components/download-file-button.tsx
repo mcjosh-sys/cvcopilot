@@ -75,7 +75,8 @@ type DownloadSource =
   | { resumeId: string; prepare?: never }
   | {
       /**
-       * Runs before the download and resolves to the resume id. The editor
+       * Runs before the download and resolves to the id the file's address
+       * takes: the resume's, or the job's for a cover letter. The editor
        * passes its `flush`, so the file includes edits not yet auto-saved.
        */
       prepare: () => Promise<string | null>;

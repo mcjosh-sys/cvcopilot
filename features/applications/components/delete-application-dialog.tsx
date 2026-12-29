@@ -29,8 +29,8 @@ export function DeleteApplicationDialog({
           <AlertDialogDescription>
             {card && (
               <>
-                {card.role} at {card.company} comes off your board, with its notes and
-                job description.
+                {card.role} at {card.company} comes off your board, with its notes and job
+                description, and any cover letter or interview prep written for it.
                 {card.resume && " The resume you linked stays in your resumes."}
               </>
             )}

@@ -134,7 +134,7 @@ export function ApplicationCard({
             )}
             {card.resume && (
               <DropdownMenuItem asChild>
-                <Link href={`/editor?id=${card.resume.id}&view=letter`}>
+                <Link href={`/editor?id=${card.resume.id}&view=letter&job=${card.id}`}>
                   <Mail aria-hidden="true" />
                   Cover letter
                 </Link>

@@ -13,22 +13,36 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MAX_JOB_DESCRIPTION_LENGTH } from "@/features/ai/input-limits";
+import { MAX_COMPANY_LENGTH, MAX_ROLE_LENGTH } from "@/features/applications/application-fields";
 import { useEditorContext } from "@/features/editor/contexts/editor-context";
 import { stepsToTemplateResume } from "@/features/editor/helpers/resume-helpers";
 import { getTemplateById } from "@/features/editor/resource/templates";
 import useUnloadWarning from "@/hooks/use-unload-warning";
-import { Download, Loader2, Sparkles } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { Download, Loader2, Plus, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
-  getCoverLetter,
+  getCoverLetterView,
   saveCoverLetter,
+  startCoverLetter,
   writeCoverLetterDraft,
   type CoverLetterDetails,
+  type CoverLetterView as LetterViewData,
+  type LetterJob,
 } from "../actions/cover-letter.actions";
 import {
   COVER_LETTER_TONES,
@@ -55,25 +69,39 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
 };
 
 /**
- * What the user typed in the AI box, per resume, while the page is open. The
+ * What the user typed in the AI box, per job, while the page is open. The
  * view unmounts on every tab switch, and someone sent off to fill in their
  * resume shouldn't come back to an empty job description.
  */
 const aiBoxEdits = new Map<string, { jobDescription?: string; tone?: CoverLetterTone }>();
 
-/** The editor's Cover letter view: loads the resume's letter, then edits it. */
+/** The picker's choice that opens the form for a letter to a new job. */
+const ANOTHER_JOB = "another-job";
+
+/**
+ * The editor's Cover letter view. Letters belong to jobs: it loads the jobs
+ * using this resume, picks one (the board's `?job=`, else the newest with a
+ * letter), and edits that job's letter. A resume no job uses yet starts with
+ * "Who's the letter for?", which adds the job to the board.
+ */
 export function CoverLetterView() {
   const { currentResumeId } = useEditorContext();
-  const [loaded, setLoaded] = useState<{ resumeId: string; details: CoverLetterDetails } | null>(null);
+  // The board's "Cover letter" names the job; a job that doesn't use this
+  // resume is ignored by the server.
+  const searchParams = useSearchParams();
+  const [jobId, setJobId] = useState<string | null>(() => searchParams.get("job"));
+  const [loaded, setLoaded] = useState<{ resumeId: string; jobId: string | null; view: LetterViewData } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [startingAnother, setStartingAnother] = useState(false);
+  const pickerId = useId();
 
   useEffect(() => {
     if (!currentResumeId) return;
     let current = true;
-    getCoverLetter(currentResumeId)
-      .then((details) => {
-        if (current) setLoaded({ resumeId: currentResumeId, details });
+    getCoverLetterView(currentResumeId, jobId)
+      .then((view) => {
+        if (current) setLoaded({ resumeId: currentResumeId, jobId, view });
       })
       .catch(() => {
         if (current) setFailed(currentResumeId);
@@ -81,19 +109,22 @@ export function CoverLetterView() {
     return () => {
       current = false;
     };
-  }, [currentResumeId, attempt]);
+  }, [currentResumeId, jobId, attempt]);
 
   if (!currentResumeId) {
     return (
       <Card className="px-6 py-8">
         <p className="text-sm text-muted-foreground">
-          Add a few details to the resume first. Once it&apos;s saved, its cover letter lives here.
+          Add a few details to the resume first. Once it&apos;s saved, you can write cover letters
+          for your jobs here.
         </p>
       </Card>
     );
   }
 
-  if (failed === currentResumeId && loaded?.resumeId !== currentResumeId) {
+  const current = loaded?.resumeId === currentResumeId && loaded.jobId === jobId ? loaded.view : null;
+
+  if (failed === currentResumeId && !current) {
     return (
       <Card className="items-start gap-3 px-6 py-8">
         <p className="text-sm">Couldn&apos;t load the cover letter. Check your connection and try again.</p>
@@ -111,20 +142,203 @@ export function CoverLetterView() {
     );
   }
 
-  if (loaded?.resumeId !== currentResumeId) {
+  if (!current) {
     return (
       <div className="space-y-5" aria-busy="true" aria-label="Loading the cover letter">
+        <Skeleton className="h-10 w-full sm:w-96" />
         <Skeleton className="h-96 w-full" />
         <Skeleton className="aspect-210/297 w-full" />
       </div>
     );
   }
 
-  // Keyed, so another resume starts from its own letter.
-  return <LetterEditor key={loaded.resumeId} resumeId={loaded.resumeId} initial={loaded.details} />;
+  const opened = (id: string) => {
+    setStartingAnother(false);
+    setJobId(id);
+  };
+
+  if (!current.letter) {
+    return <StartLetter resumeId={currentResumeId} onStarted={opened} />;
+  }
+
+  const shown = current.letter;
+  // A save renames the job or writes its first words: the picker follows.
+  // A save that finishes after a switch to another resume changes nothing.
+  const onSaved = (patch: Pick<LetterJob, "company" | "role" | "hasLetter">) =>
+    setLoaded((prev) =>
+      prev && prev.resumeId === currentResumeId
+        ? {
+            ...prev,
+            view: {
+              ...prev.view,
+              jobs: prev.view.jobs.map((job) => (job.id === shown.jobId ? { ...job, ...patch } : job)),
+            },
+          }
+        : prev,
+    );
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <Label htmlFor={pickerId} className="shrink-0">
+          Letter for
+        </Label>
+        <Select
+          value={startingAnother ? ANOTHER_JOB : shown.jobId}
+          onValueChange={(value) => {
+            if (value === ANOTHER_JOB) setStartingAnother(true);
+            else opened(value);
+          }}
+        >
+          <SelectTrigger id={pickerId} className="w-full sm:w-96">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {current.jobs.map((job) => (
+              <SelectItem key={job.id} value={job.id}>
+                {jobLabel(job)}
+              </SelectItem>
+            ))}
+            <SelectSeparator />
+            <SelectItem value={ANOTHER_JOB}>
+              <Plus aria-hidden="true" />
+              Another job…
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {startingAnother ? (
+        <StartLetter
+          resumeId={currentResumeId}
+          onStarted={opened}
+          onCancel={() => setStartingAnother(false)}
+        />
+      ) : (
+        // Keyed, so another job starts from its own letter.
+        <LetterEditor key={shown.jobId} jobId={shown.jobId} initial={shown} onSaved={onSaved} />
+      )}
+    </div>
+  );
 }
 
-function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverLetterDetails }) {
+/** "Senior Frontend Engineer, Flutterwave". */
+function jobLabel({ role, company }: { role: string; company: string }) {
+  return [role.trim(), company.trim()].filter(Boolean).join(", ");
+}
+
+/**
+ * "Who's the letter for?": a company and a job title. Starting adds the job
+ * to the applications board as Saved, using this resume, and opens its
+ * letter.
+ */
+function StartLetter({
+  resumeId,
+  onStarted,
+  onCancel,
+}: {
+  resumeId: string;
+  onStarted: (jobId: string) => void;
+  onCancel?: () => void;
+}) {
+  const ids = { company: useId(), role: useId(), error: useId() };
+  const [company, setCompany] = useState("");
+  const [role, setRole] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+
+  const start = async (event: FormEvent) => {
+    event.preventDefault();
+    if (starting) return;
+    setStarting(true);
+    setError(null);
+    try {
+      const result = await startCoverLetter(resumeId, { company, role });
+      if (result.ok) {
+        onStarted(result.data.jobId);
+        return;
+      }
+      setError(result.error);
+    } catch {
+      setError("Couldn't start the letter. Check your connection and try again.");
+    }
+    setStarting(false);
+  };
+
+  return (
+    <Card className="gap-0 py-0">
+      <CardHeader className="gap-1 border-b px-4 py-4 sm:px-6 [.border-b]:pb-4">
+        <CardTitle className="text-lg leading-tight">
+          {onCancel ? "A letter for another job" : "Who's the letter for?"}
+        </CardTitle>
+        <CardDescription>
+          Each letter belongs to a job. Starting one adds the job to your applications board as
+          Saved, with this resume.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="px-4 py-6 sm:px-6">
+        <form onSubmit={start} className="space-y-5" aria-describedby={error ? ids.error : undefined}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor={ids.company}>Company</Label>
+              <Input
+                id={ids.company}
+                value={company}
+                maxLength={MAX_COMPANY_LENGTH}
+                onChange={(e) => setCompany(e.target.value)}
+                autoComplete="organization"
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={ids.role}>Job title</Label>
+              <Input
+                id={ids.role}
+                value={role}
+                maxLength={MAX_ROLE_LENGTH}
+                onChange={(e) => setRole(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+          {error && (
+            <p id={ids.error} role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" variant="tape" disabled={starting}>
+              {starting && <Loader2 className="animate-spin" aria-hidden="true" />}
+              Start the letter
+            </Button>
+            {onCancel && (
+              <Button type="button" variant="ghost" onClick={onCancel} disabled={starting}>
+                Cancel
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Already on your board? Open the job on{" "}
+            <Link href="/applications" className="text-mark underline-offset-4 hover:underline">
+              Applications
+            </Link>
+            , set its resume to this one, and its letter shows up here.
+          </p>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+function LetterEditor({
+  jobId,
+  initial,
+  onSaved,
+}: {
+  jobId: string;
+  initial: CoverLetterDetails;
+  onSaved: (patch: Pick<LetterJob, "company" | "role" | "hasLetter">) => void;
+}) {
   const {
     stepper: { steps },
     editorState: { selectedTemplate, colorHex },
@@ -142,11 +356,11 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [jobDescription, setJobDescription] = useState(
-    () => aiBoxEdits.get(resumeId)?.jobDescription ?? initial.jobDescription,
+    () => aiBoxEdits.get(jobId)?.jobDescription ?? initial.jobDescription,
   );
-  const [tone, setTone] = useState<CoverLetterTone>(() => aiBoxEdits.get(resumeId)?.tone ?? "formal");
+  const [tone, setTone] = useState<CoverLetterTone>(() => aiBoxEdits.get(jobId)?.tone ?? "formal");
   const editAIBox = (edit: { jobDescription?: string; tone?: CoverLetterTone }) => {
-    aiBoxEdits.set(resumeId, { ...aiBoxEdits.get(resumeId), ...edit });
+    aiBoxEdits.set(jobId, { ...aiBoxEdits.get(jobId), ...edit });
     if (edit.jobDescription !== undefined) setJobDescription(edit.jobDescription);
     if (edit.tone) setTone(edit.tone);
   };
@@ -176,11 +390,12 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
     setStatus("saving");
     let ok = false;
     try {
-      const result = await saveCoverLetter(resumeId, snapshot);
+      const result = await saveCoverLetter(jobId, snapshot);
       if (result.ok) {
         saved.current = key;
         ok = true;
         setSaveError(null);
+        onSaved({ company: snapshot.company.trim(), role: snapshot.role.trim(), hasLetter: !!snapshot.body.trim() });
       } else {
         setSaveError(result.error);
       }
@@ -232,10 +447,10 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
       if (timer.current) clearTimeout(timer.current);
       const key = JSON.stringify(latest.current);
       if (key !== saved.current && !saving.current) {
-        void saveCoverLetter(resumeId, latest.current).catch(() => {});
+        void saveCoverLetter(jobId, latest.current).catch(() => {});
       }
     };
-  }, [resumeId]);
+  }, [jobId]);
 
   const usage = usageSummary.find((u) => u.feature === "COVER_LETTER");
   const left = usage ? Math.max(usage.limit - usage.used, 0) : null;
@@ -252,7 +467,7 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
     try {
       // The AI reads the saved resume, so unsaved resume edits go first.
       await flush();
-      const result = await writeCoverLetterDraft(resumeId, {
+      const result = await writeCoverLetterDraft(jobId, {
         company: letter.company,
         role: letter.role,
         recipient: letter.recipient,
@@ -293,7 +508,8 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
         <CardHeader className="gap-1 border-b px-4 py-4 sm:px-6 [.border-b]:pb-4">
           <CardTitle className="text-lg leading-tight">Cover letter</CardTitle>
           <CardDescription>
-            One letter for this resume, in the same look. Changes save as you type.
+            In this resume&apos;s look. The company and job title are the job&apos;s, so changing
+            them here changes them on your board too. Changes save as you type.
           </CardDescription>
           <CardAction className="flex flex-col items-end gap-2">
             <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
@@ -304,9 +520,10 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
               variant="outline"
               size="sm"
               // The PDF prints what's saved: the letter, and the resume's name and contact.
+              // Letters go by job, so the download asks for the job's.
               prepare={async () => {
                 await flushLetter();
-                return flush();
+                return (await flush()) ? jobId : null;
               }}
               disabled={!hasBody}
             >
@@ -329,7 +546,7 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
               <Input
                 id={ids.company}
                 value={letter.company}
-                maxLength={MAX_LETTER_FIELD_LENGTH}
+                maxLength={MAX_COMPANY_LENGTH}
                 onChange={(e) => update({ company: e.target.value })}
                 autoComplete="organization"
               />
@@ -339,7 +556,7 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
               <Input
                 id={ids.role}
                 value={letter.role}
-                maxLength={MAX_LETTER_FIELD_LENGTH}
+                maxLength={MAX_ROLE_LENGTH}
                 onChange={(e) => update({ role: e.target.value })}
               />
             </div>
