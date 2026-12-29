@@ -129,6 +129,8 @@ export function InterviewPrepView({
       if (result.ok) {
         const replacing = prep !== null;
         setPrep(result.data);
+        // Count the credit straight away; the refresh below confirms it.
+        setUsage((current) => (current ? { ...current, used: current.used + 1 } : current));
         if (replacing) toast.success("New questions written");
       } else if (result.upgrade) {
         setUpgradeOpen(true);
