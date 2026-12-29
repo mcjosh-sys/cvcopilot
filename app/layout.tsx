@@ -78,7 +78,9 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             {children}
-            <Toaster position="top-right" />
+            {/* Below the top bar (64px; 80px in the phone editor), so a toast never
+                covers its buttons, such as Download right after a download. */}
+            <Toaster position="top-right" offset={{ top: 76 }} mobileOffset={{ top: 88 }} />
           </ThemeProvider>
         </body>
       </html>
