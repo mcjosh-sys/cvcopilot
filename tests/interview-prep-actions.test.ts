@@ -408,10 +408,14 @@ describe("saveInterviewAnswer", () => {
     expect(statements).toHaveLength(20);
   });
 
-  test("a question from an earlier set, or on someone else's job, is not found and changes nothing", async () => {
-    await expect(saveInterviewAnswer("job_1", "GoneQuest1", "x")).rejects.toThrow("Question not found");
+  test("a question from an earlier set, or on someone else's job, changes nothing and says to reload", async () => {
+    const stale = {
+      ok: false as const,
+      error: "This question isn't in your current set any more. New questions may have been written in another tab: reload the page to see them.",
+    };
+    expect(await saveInterviewAnswer("job_1", "GoneQuest1", "x")).toEqual(stale);
     userId = "user_2";
-    await expect(saveInterviewAnswer("job_1", "OldQuestn2", "x")).rejects.toThrow("Question not found");
+    expect(await saveInterviewAnswer("job_1", "OldQuestn2", "x")).toEqual(stale);
     expect(preps[0].answers).toEqual({ OldQuestn1: "My old answer" });
   });
 

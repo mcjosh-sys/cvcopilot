@@ -168,13 +168,16 @@ export async function writeInterviewPrep(jobId: string, request: { resumeId: str
   });
 }
 
+const STALE_QUESTION =
+  "This question isn't in your current set any more. New questions may have been written in another tab: reload the page to see them.";
+
 /**
  * Saves the user's answer to one question; empty text removes it. One UPDATE
  * that sets a single key, so saves of different questions (two tabs, or a
  * save racing the one on leaving the page) never overwrite each other: when
  * two meet, Postgres re-checks the WHERE against the newer row. Saving to a
  * question that isn't in the current set (an earlier set, someone else's
- * job) changes nothing and is "Question not found".
+ * job) changes nothing and says to reload.
  */
 export async function saveInterviewAnswer(jobId: string, questionId: string, answer: string) {
   return returnLimits(async (): Promise<{ saved: true }> => {
@@ -191,7 +194,9 @@ export async function saveInterviewAnswer(jobId: string, questionId: string, ans
        WHERE "jobApplicationId" = ${job}
          AND "userId" = ${userId}
          AND EXISTS (SELECT 1 FROM jsonb_array_elements("questions") AS q WHERE q->>'id' = ${id}::text)`;
-    if (updated === 0) throw new AppError("Question not found", { status: 404 });
+    // Most often the questions were rewritten in another tab. Returned as a
+    // message, since Next hides the text of a thrown error in production.
+    if (updated === 0) throw new InputError(STALE_QUESTION);
     return { saved: true };
   });
 }
