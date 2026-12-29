@@ -19,6 +19,7 @@ export const AI_LIMITS: Record<Plan, Record<AIFeature, number>> = {
     BULLETS: 20,
     IMPORT: 2,
     COVER_LETTER: 1,
+    INTERVIEW_PREP: 1,
   },
   PRO: {
     REWRITE: 10,
@@ -27,6 +28,7 @@ export const AI_LIMITS: Record<Plan, Record<AIFeature, number>> = {
     BULLETS: 300,
     IMPORT: 20,
     COVER_LETTER: 20,
+    INTERVIEW_PREP: 20,
   },
   TEAM: {
     REWRITE: 10,
@@ -35,6 +37,7 @@ export const AI_LIMITS: Record<Plan, Record<AIFeature, number>> = {
     BULLETS: 300,
     IMPORT: 20,
     COVER_LETTER: 20,
+    INTERVIEW_PREP: 20,
   },
 };
 
@@ -45,4 +48,5 @@ export const AI_FEATURE_LABELS: Record<AIFeature, string> = {
   BULLETS: "AI Bullet Converter",
   IMPORT: "CV import",
   COVER_LETTER: "AI Cover Letter",
+  INTERVIEW_PREP: "AI Interview Prep",
 };

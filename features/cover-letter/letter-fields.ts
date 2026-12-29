@@ -169,27 +169,3 @@ export function normalizeLetterDraft(raw: unknown): string {
   }
   return kept.join("\n\n");
 }
-
-/** Keys that hold bookkeeping, never anything a letter could cite. */
-const NOT_MATERIAL =
-  /^(id|resumeId|userId|order|enabled|icon|level|category|createdAt|updatedAt|date)$|Date$/;
-
-/**
- * Whether the resume, as the AI sees it, says anything a letter could be
- * written from: some text in a shown section. Ids, dates, levels and skill
- * categories alone don't count, and neither does an empty rich-text paragraph.
- */
-export function resumeHasMaterial(resume: { content: unknown }[]): boolean {
-  const hasText = (value: unknown, key = ""): boolean => {
-    if (NOT_MATERIAL.test(key)) return false;
-    if (typeof value === "string") {
-      return value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").trim() !== "";
-    }
-    if (Array.isArray(value)) return value.some((item) => hasText(item));
-    if (value && typeof value === "object") {
-      return Object.entries(value).some(([k, v]) => hasText(v, k));
-    }
-    return false;
-  };
-  return resume.some((section) => hasText(section.content));
-}

@@ -2,6 +2,7 @@
 
 import { buildCoverLetterPrompt } from "@/features/ai/prompts/cover-letter.prompt";
 import { meteredAICall, parseAIReply } from "@/features/ai/metered-call";
+import { resumeHasMaterial } from "@/features/ai/resume-material";
 import { shownAIResume } from "@/features/ai/shown-resume";
 import { getMultiProvider } from "@/features/ai/providers/factory";
 import type { RawResume } from "@/features/resume/actions/resume.actions";
@@ -16,7 +17,6 @@ import {
   normalizeLetterDraft,
   parseDraftRequest,
   parseLetterInput,
-  resumeHasMaterial,
   type DraftRequest,
   type LetterInput,
 } from "../letter-fields";

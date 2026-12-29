@@ -28,7 +28,7 @@ export function schemaEnums(): Record<string, string[]> {
 export function schemaColumns(): Record<string, Column[]> {
   const schema = readSchema();
   const enums = new Set([...schema.matchAll(/^enum (\w+) \{/gm)].map((m) => m[1]));
-  const scalars = new Set(["String", "Int", "Boolean", "DateTime", "Float", ...enums]);
+  const scalars = new Set(["String", "Int", "Boolean", "DateTime", "Float", "Json", ...enums]);
   const models: Record<string, Column[]> = {};
   for (const [, model, body] of schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)) {
     models[model] = [];
@@ -47,6 +47,8 @@ export function schemaColumns(): Record<string, Column[]> {
           : value.startsWith('"') ? JSON.parse(value)
           : value; // an enum value
       }
+      // A Json default is JSON inside the string: @default("{}") is an empty object.
+      if (type === "Json" && typeof column.default === "string") column.default = JSON.parse(column.default);
       models[model].push(column);
     }
   }
