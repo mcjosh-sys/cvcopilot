@@ -17,6 +17,7 @@ import {
   FilePlus2,
   FileText,
   Mail,
+  MessagesSquare,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -139,6 +140,12 @@ export function ApplicationCard({
                 </Link>
               </DropdownMenuItem>
             )}
+            <DropdownMenuItem asChild>
+              <Link href={`/applications/${card.id}/interview`}>
+                <MessagesSquare aria-hidden="true" />
+                Interview prep
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => onDelete(card)}>
               <Trash2 aria-hidden="true" />
@@ -170,6 +177,17 @@ export function ApplicationCard({
             </p>
           ) : null}
         </div>
+      )}
+
+      {card.status === "INTERVIEW" && (
+        <Link
+          href={`/applications/${card.id}/interview`}
+          className="flex w-fit items-center gap-1.5 rounded-sm text-sm font-medium text-mark underline-offset-4 hover:underline"
+        >
+          <MessagesSquare className="size-4 shrink-0" aria-hidden="true" />
+          Prepare for the interview
+          <span className="sr-only"> for {name}</span>
+        </Link>
       )}
 
       <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3">
