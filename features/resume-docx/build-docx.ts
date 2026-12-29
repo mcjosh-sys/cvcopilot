@@ -8,6 +8,7 @@ import {
   type TemplateResume,
 } from "@/features/editor/components/templates/shared";
 import { runWithDom } from "@/lib/dom";
+import { languageLevelLabel } from "@/lib/language-levels";
 import { safeHref } from "@/lib/sanitize-html";
 import { skillGroups } from "@/lib/skill-categories";
 import {
@@ -58,10 +59,17 @@ const join = (parts: (string | null | undefined)[], separator: string) =>
 const text = (value: string, options: { bold?: boolean; italics?: boolean } = {}) =>
   new TextRun({ text: docxText(value), ...options });
 
-/** A link when it's http, https, mailto or tel; plain text otherwise. */
+/** "github.com/ada" and the like: a web address typed without https://. */
+const BARE_DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?$/i;
+
+/**
+ * A link when it's http, https, mailto or tel; plain text otherwise. A bare
+ * domain (project URLs aren't validated) links to its https:// address but
+ * shows as typed.
+ */
 function link(url: string): ParagraphChild {
   const shown = url.trim();
-  const href = safeHref(shown);
+  const href = safeHref(shown) ?? (BARE_DOMAIN.test(shown) ? safeHref(`https://${shown}`) : null);
   if (!href) return text(shown);
   return new ExternalHyperlink({
     link: href,
@@ -147,7 +155,10 @@ function sectionParagraphs(
     case "languages": {
       const languages = data.languages
         .filter((language) => language.name?.trim())
-        .map((language) => `${language.name.trim()}${language.level ? ` (${language.level})` : ""}`);
+        .map((language) => {
+          const level = languageLevelLabel(language.level);
+          return `${language.name.trim()}${level ? ` (${level})` : ""}`;
+        });
       if (languages.length) body.push(new Paragraph({ children: [text(languages.join(", "))] }));
       break;
     }
@@ -214,7 +225,9 @@ function listLevels(format: "bullet" | "decimal"): ILevelsOptions[] {
  * `resumeDocxBuffer` does.
  */
 export function buildResumeDocx(data: TemplateResume): Document {
-  const name = join([data.firstName, data.lastName], " ");
+  // Cleaned here, not only in the runs: the name also goes into the document
+  // properties, where a control character would make Word refuse the file.
+  const name = join([docxText(data.firstName), docxText(data.lastName)], " ");
   const lists: ListCounter = { numbered: 0 };
   const children: Paragraph[] = [];
 

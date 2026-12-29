@@ -138,14 +138,15 @@ describe("Word export: layout", () => {
         { name: "Python", category: "TECHNICAL" },
         { name: "Mentoring", category: "SOFT" },
       ],
-      languages: [{ name: "English", level: "Native" }, { name: "French", level: "B2" }],
+      languages: [{ name: "English", level: "NATIVE" }, { name: "French", level: "B2" }, { name: "Yoruba", level: "FLUENT" }],
       otherFields: [{ id: "vol1", title: "Code club tutor", subtitle: "Yaba library", startDate: "2021-01-01", endDate: "2022-06-01", description: "<p>Taught teenagers Python.</p>" }],
       sections: [{ id: "header" }, { id: "skills" }, { id: "languages" }, { id: "other-field-vol1", title: "Volunteering" }],
     });
     expect(headings(html)).toEqual(["Skills", "Languages", "Volunteering"]);
     expect(lines).toContain("Technical: SQL, Python");
     expect(lines).toContain("Soft skills: Mentoring");
-    expect(lines).toContain("English (Native), French (B2)");
+    // Stored levels are the LanguageLevel enum; free text is left as written.
+    expect(lines).toContain("English (Native), French (B2), Yoruba (Fluent)");
     expect(lines).toContain("Code club tutor\tJan 2021 – Jun 2022");
     expect(lines).toContain("Yaba library");
   });
@@ -188,19 +189,36 @@ describe("Word export: unsafe input", () => {
     expect(raw).toContain("JavaScript:alert(4)");
   });
 
+  test("a project URL typed without https:// still links, shown as typed", async () => {
+    const { html, raw } = await readBack({
+      ...emptyResume,
+      projects: [
+        { title: "Dashboards", url: "github.com/ada/dashboards" },
+        { title: "Notes", url: "my portfolio" },
+      ],
+      sections: [{ id: "header" }, { id: "projects" }],
+    });
+    expect(html).toContain('<a href="https://github.com/ada/dashboards">github.com/ada/dashboards</a>');
+    expect(html).not.toContain('href="https://my portfolio"');
+    expect(raw).toContain("my portfolio");
+  });
+
   test("control characters pasted from a PDF don't break the file", async () => {
-    const { lines, xml } = await readBack({
+    const { lines, parts } = await readBack({
       ...emptyResume,
       firstName: "Ada\u0000",
-      summary: "Results\u0001 driven\u000B lead￿ \uD800x",
+      lastName: "Oka\u000Bfor",
+      summary: "Results\u0001 driven\u000B lead\uffff \uD800x",
       experience: [{ position: "Lead\tAnalyst\u0007", company: "Kuda\uDC00" }],
       sections: [{ id: "header" }, { id: "summary" }, { id: "experience" }],
     });
-    expect(lines).toContain("Ada");
+    expect(lines).toContain("Ada Okafor");
     expect(lines).toContain("Results driven lead x");
     expect(lines).toContain("Lead Analyst");
     expect(lines).toContain("Kuda");
-    expect(xml).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/);
+    // In every part, including the document properties, which carry the name.
+    expect(Object.values(parts).join("")).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/);
+    expect(parts["docProps/core.xml"]).toContain("<dc:title>Ada Okafor - Resume</dc:title>");
   });
 
   test("docxText keeps surrogate pairs and line breaks, drops the rest", () => {
