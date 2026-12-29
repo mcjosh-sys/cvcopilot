@@ -10,16 +10,26 @@ const namePrefix = (resume: Named) => {
   return name ? `${name} - ` : "";
 };
 
+type ResumeNamed = Named & { jobTitle?: (string | null | undefined)[] | null };
+
 /**
- * The download name for a resume PDF: "First Last - Job title.pdf". Missing
+ * "First Last - Job title", the stem of a resume's download names. Missing
  * parts are left out rather than printed as "null" or "undefined", and
  * characters that aren't allowed in file names are dropped.
  */
-export function resumePdfFilename(
-  resume: Named & { jobTitle?: (string | null | undefined)[] | null },
-): string {
+const resumeStem = (resume: ResumeNamed) => {
   const title = (resume.jobTitle ?? []).map(clean).filter(Boolean).join("_") || "Resume";
-  return `${namePrefix(resume)}${title}.pdf`;
+  return `${namePrefix(resume)}${title}`;
+};
+
+/** The download name for a resume PDF: "First Last - Job title.pdf". */
+export function resumePdfFilename(resume: ResumeNamed): string {
+  return `${resumeStem(resume)}.pdf`;
+}
+
+/** The download name for a resume Word file: "First Last - Job title.docx". */
+export function resumeDocxFilename(resume: ResumeNamed): string {
+  return `${resumeStem(resume)}.docx`;
 }
 
 /** The download name for a cover letter PDF: "First Last - Cover letter.pdf". */

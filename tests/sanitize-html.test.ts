@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { runWithDom } from "@/lib/dom";
-import { sanitizeRichHtml } from "@/lib/sanitize-html";
+import { safeHref, sanitizeRichHtml } from "@/lib/sanitize-html";
 
 /** [name, input, check(output)]: check returns true, or the output to show on failure. */
 type Case = [string, string, (out: string) => boolean | string];
@@ -59,5 +59,17 @@ describe("sanitizeRichHtml without a DOM", () => {
     expect(
       sanitizeRichHtml(`<p>a & b</p><script>alert(1)</script><img src=x onerror=alert(1)>`),
     ).toBe("a &amp; balert(1)");
+  });
+});
+
+describe("safeHref", () => {
+  test("keeps web, mail and phone links; refuses scripts, data and relative links", () => {
+    expect(safeHref("https://ada.dev/work")).toBe("https://ada.dev/work");
+    expect(safeHref("mailto:ada@example.com")).toBe("mailto:ada@example.com");
+    expect(safeHref("tel:+2348031234567")).toBe("tel:+2348031234567");
+    expect(safeHref("javascript:alert(1)")).toBeNull();
+    expect(safeHref(" Java\tScript:alert(1)")).toBeNull();
+    expect(safeHref("data:text/html,<script>alert(1)</script>")).toBeNull();
+    expect(safeHref("/resumes")).toBeNull();
   });
 });

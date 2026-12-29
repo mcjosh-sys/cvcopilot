@@ -7,6 +7,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { LANGUAGE_LEVEL_LABELS, LANGUAGE_LEVELS } from "@/lib/language-levels";
 import {
   Select,
   SelectContent,
@@ -43,22 +44,6 @@ import { useEditorContext } from "../../contexts/editor-context";
 import { useSectionFormSync } from "../../hooks/use-section-form-sync";
 import { FormCompProps } from "../../types/editor-resume.type";
 
-const LANGUAGE_LEVELS = [
-  "BEGINNER",
-  "INTERMEDIATE",
-  "ADVANCED",
-  "FLUENT",
-  "NATIVE",
-] as const;
-
-const LEVEL_LABELS: Record<string, string> = {
-  BEGINNER: "Beginner",
-  INTERMEDIATE: "Intermediate",
-  ADVANCED: "Advanced",
-  FLUENT: "Fluent",
-  NATIVE: "Native",
-};
-
 function LevelPicker({
   value,
   onChange,
@@ -84,7 +69,7 @@ function LevelPicker({
                 : "border-border bg-background text-muted-foreground hover:text-foreground",
             )}
           >
-            {LEVEL_LABELS[level]}
+            {LANGUAGE_LEVEL_LABELS[level]}
           </button>
         );
       })}
@@ -107,7 +92,7 @@ function LevelSelect({
       <SelectContent>
         {LANGUAGE_LEVELS.map((level) => (
           <SelectItem key={level} value={level} className="capitalize">
-            {LEVEL_LABELS[level]}
+            {LANGUAGE_LEVEL_LABELS[level]}
           </SelectItem>
         ))}
       </SelectContent>

@@ -9,6 +9,8 @@ import { RateLimitError } from "@/lib/errors";
  */
 export const RATE_LIMITS = {
   pdf: { limit: 5, windowMs: 60_000 },
+  // A Word file needs no browser, so it's cheaper than a PDF, but still CPU.
+  docx: { limit: 10, windowMs: 60_000 },
   applications: { limit: 30, windowMs: 60_000 },
   bullets: { limit: 10, windowMs: 60_000 },
   rewrite: { limit: 5, windowMs: 60_000 },
