@@ -6,6 +6,7 @@
  * (or the AI) wrote in between.
  */
 import { MAX_JOB_DESCRIPTION_LENGTH } from "@/features/ai/input-limits";
+import { applicationSchema } from "@/features/applications/application-fields";
 import { InputError } from "@/lib/errors";
 import { z } from "zod";
 
@@ -19,7 +20,7 @@ export const TONE_LABELS: Record<CoverLetterTone, string> = {
 
 /** Longest letter body, in characters. A one-page letter is well under it. */
 export const MAX_LETTER_LENGTH = 6_000;
-/** Longest company, role or recipient. */
+/** Longest recipient, or company and role in a draft request. */
 export const MAX_LETTER_FIELD_LENGTH = 120;
 
 const field = (what: string) =>
@@ -29,10 +30,17 @@ const field = (what: string) =>
     .max(MAX_LETTER_FIELD_LENGTH, `Keep the ${what} under ${MAX_LETTER_FIELD_LENGTH} characters.`)
     .default("");
 
+/**
+ * The letter's company and role. They're the job's, so they follow the
+ * board's rules: saving the letter saves them on the job.
+ */
+export const letterJobSchema = z.object({
+  company: applicationSchema.shape.company,
+  role: applicationSchema.shape.role,
+});
+
 /** The letter as the editor saves it. */
-export const letterSchema = z.object({
-  company: field("company name"),
-  role: field("job title"),
+export const letterSchema = letterJobSchema.extend({
   recipient: field("recipient's name"),
   body: z
     .string()
@@ -56,6 +64,7 @@ export const draftRequestSchema = z.object({
   tone: z.enum(COVER_LETTER_TONES, { error: "Choose a tone." }),
 });
 
+export type LetterJobInput = z.input<typeof letterJobSchema>;
 export type LetterInput = z.input<typeof letterSchema>;
 export type LetterData = z.output<typeof letterSchema>;
 export type DraftRequest = z.input<typeof draftRequestSchema>;
@@ -71,6 +80,11 @@ function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
 export function parseLetterInput(input: unknown): LetterData {
   const data = parse(letterSchema, input);
   return { ...data, body: tidyParagraphs(data.body) };
+}
+
+/** Server: the company and role for a new letter's job, or an InputError the user can act on. */
+export function parseLetterJob(input: unknown): z.output<typeof letterJobSchema> {
+  return parse(letterJobSchema, input);
 }
 
 /** Server: the draft request, or an InputError the user can act on. */

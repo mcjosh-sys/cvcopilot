@@ -32,9 +32,14 @@ export function resumeDocxFilename(resume: ResumeNamed): string {
   return `${resumeStem(resume)}.docx`;
 }
 
-/** The download name for a cover letter PDF: "First Last - Cover letter.pdf". */
-export function coverLetterPdfFilename(resume: Named): string {
-  return `${namePrefix(resume)}Cover letter.pdf`;
+/**
+ * The download name for a cover letter PDF: "First Last - Cover letter -
+ * Company.pdf". A resume can have letters for several jobs, so the company
+ * tells them apart.
+ */
+export function coverLetterPdfFilename(resume: Named, company?: string | null): string {
+  const to = clean(company);
+  return `${namePrefix(resume)}Cover letter${to ? ` - ${to}` : ""}.pdf`;
 }
 
 /**

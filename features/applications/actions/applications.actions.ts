@@ -295,6 +295,7 @@ export async function getResumeJob(resumeId: string): Promise<ResumeJob | null> 
  * "Role at Company" and holding the job's description (the source's own when
  * the job has none), and links the copy to the job in place of any resume
  * linked before. One transaction, so a copy is never left without its link.
+ * The job's cover letter stays on the job, so from now on it uses the copy.
  */
 export async function makeResumeForApplication(applicationId: string, sourceResumeId: string) {
   return returnLimits(async (): Promise<{ id: string }> => {
@@ -325,7 +326,6 @@ export async function makeResumeForApplication(applicationId: string, sourceResu
           jobDescription: application.jobDescription.trim()
             ? application.jobDescription
             : source.jobDescription,
-          letterFor: { company: application.company, role: application.role },
         });
         // Deleted since it was read: throwing rolls the copy back too.
         const { count } = await tx.jobApplication.updateMany({

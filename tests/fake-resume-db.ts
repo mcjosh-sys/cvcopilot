@@ -119,8 +119,6 @@ export function fakeResumeDb() {
     Row[]
   >;
   const created: Row[] = [];
-  /** Cover letters, one per resume at most. */
-  let letters: Row[] = [];
   const log: WriteLog = [];
   const hooks = { beforeTransaction: [] as (() => void)[] };
 
@@ -138,27 +136,8 @@ export function fakeResumeDb() {
       ]),
     ) as Record<ChildList, Row[]>;
 
-  const letterOf = (resumeId: string) => {
-    const letter = letters.find((row) => row.resumeId === resumeId);
-    return letter ? { ...letter } : null;
-  };
+  const snapshot = () => ({ ...resume, ...rowsOf("resume_1") });
 
-  const snapshot = () => ({ ...resume, ...rowsOf("resume_1"), coverLetter: letterOf("resume_1") });
-
-  const letterColumns = new Set(COLUMNS.CoverLetter.map((c) => c.name));
-  /** coverLetter.create, with the unique index on resumeId. */
-  const createLetter = async ({ data }: { data: Row }) => {
-    log.push("coverLetter.create");
-    for (const key of Object.keys(data)) {
-      if (!letterColumns.has(key)) throw new Error(`Unknown argument \`${key}\` for CoverLetter`);
-    }
-    if (letters.some((row) => row.resumeId === data.resumeId)) {
-      throw new Error("Unique constraint failed on the fields: (`resumeId`)");
-    }
-    const row = { id: `letter_${nextId++}`, company: "", role: "", recipient: "", body: "", ...data };
-    letters.push(row);
-    return { ...row };
-  };
 
   /** Stores rows the way Postgres would, with the constraints on sections. */
   const insert = (list: ChildList, inputs: Row[]) => {
@@ -241,7 +220,6 @@ export function fakeResumeDb() {
       findUniqueOrThrow: async () => ({ ...resume }),
       create: createResume,
     },
-    coverLetter: { create: createLetter },
     ...Object.fromEntries(Object.entries(DELEGATE_OF).map(([name, list]) => [name, listDelegate(list)])),
   };
 
@@ -260,7 +238,6 @@ export function fakeResumeDb() {
         updatedAt,
         lists: Object.fromEntries(CHILD_LISTS.map((list) => [list, [...lists[list]]])),
         created: created.length,
-        letters: [...letters],
       };
       try {
         return await run(tx);
@@ -270,7 +247,6 @@ export function fakeResumeDb() {
         updatedAt = before.updatedAt;
         for (const list of CHILD_LISTS) lists[list] = before.lists[list];
         created.length = before.created;
-        letters = before.letters;
         throw error;
       }
     },
@@ -282,15 +258,6 @@ export function fakeResumeDb() {
     lists,
     created,
     rowsOf,
-    letterOf,
-    /** Every stored cover letter. */
-    get letters() {
-      return letters.map((row) => ({ ...row }));
-    },
-    /** Stores a cover letter, as the letter's own save would. */
-    storeLetter(row: Row) {
-      letters.push({ id: `letter_${nextId++}`, company: "", role: "", recipient: "", body: "", ...row });
-    },
     log,
     hooks,
     /** Replaces the stored rows of a list, as another tab's save would. */

@@ -22,7 +22,8 @@ export const DOWNLOAD_FILES = {
   },
   coverLetter: {
     // The viewer's date, so the letter is dated the day the preview shows.
-    url: (id: string) => `/api/resumes/${id}/cover-letter/pdf?date=${localDay()}`,
+    // `id` is the job's: letters belong to jobs.
+    url: (id: string) => `/api/applications/${id}/cover-letter/pdf?date=${localDay()}`,
     fallbackName: "cover-letter.pdf",
     noun: "PDF",
   },
