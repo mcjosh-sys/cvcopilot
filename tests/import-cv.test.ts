@@ -268,6 +268,10 @@ describe("importedCvToSteps", () => {
     expect(html).toContain("Paylane");
     expect(html).toContain("&lt;b&gt;design system&lt;/b&gt;");
     expect(html).not.toContain("<b>design system</b>");
+    // Language levels print as they read, not as the enum.
+    expect(data.languages).toContainEqual({ name: "English", level: "Native" });
+    expect(html).toContain("Native");
+    expect(html).not.toContain("NATIVE");
     expect(analyzeResume(data).score).toBeGreaterThan(30);
   });
 });

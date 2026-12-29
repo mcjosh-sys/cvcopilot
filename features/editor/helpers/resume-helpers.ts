@@ -5,6 +5,7 @@ import {
 import { AIResume } from "@/features/ai/prompts";
 import type { RawResume } from "@/features/resume/actions/resume.actions";
 import { $Enums, Prisma } from "@/lib/generated/prisma";
+import { languageLevelLabel } from "@/lib/language-levels";
 import { parseDateInput } from "@/lib/utils";
 import { WithoutResume } from "@/types";
 import { TemplateResume } from "../components/resume-template-renderer";
@@ -384,9 +385,11 @@ export function stepsToTemplateResume(steps: Step[]): TemplateResume {
       category: s.category,
     })),
 
+    // Templates print the level, so it goes in as it reads ("Native"), not
+    // as stored ("NATIVE").
     languages: (languagesStep?.data?.languages ?? []).map((l: any) => ({
       name: l.name,
-      level: l.level,
+      level: languageLevelLabel(l.level),
     })),
 
     projects: (projectsStep?.data?.projects ?? []).map((p: any) => ({
