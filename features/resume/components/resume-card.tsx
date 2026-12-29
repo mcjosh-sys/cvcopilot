@@ -11,10 +11,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useFromNow } from "@/hooks/use-from-now";
 import { useNavigate } from "@/hooks/use-navigate";
-import { cn, downloadObject } from "@/lib/utils";
+import { downloadResumeFile, type DownloadFile } from "@/components/download-file-button";
+import { cn } from "@/lib/utils";
 import {
   Copy,
   FileDown,
+  FileText,
   Loader2,
   MoreHorizontal,
   Pencil,
@@ -207,7 +209,7 @@ export function ResumeCard({
             onClone={handleClone}
             onDelete={handleDelete}
             download={
-              <DownloadPdfMenuItem
+              <DownloadMenuItems
                 resumeId={resume.id}
                 onStatusChange={updateDownloadingStatus}
               />
@@ -400,12 +402,10 @@ export function ResumeListItem({
             onClone={handleClone}
             onDelete={handleDelete}
             download={
-              <DropdownMenuItem onClick={(e) => e.stopPropagation()} asChild>
-                <DownloadPdfMenuItem
-                  resumeId={resume.id}
-                  onStatusChange={updateDownloadingStatus}
-                />
-              </DropdownMenuItem>
+              <DownloadMenuItems
+                resumeId={resume.id}
+                onStatusChange={updateDownloadingStatus}
+              />
             }
           />
         </div>
@@ -509,51 +509,35 @@ function ResumeActionsMenu({
   );
 }
 
-function DownloadPdfMenuItem({
+/** "Download PDF" and "Download Word" for one resume, as saved. */
+function DownloadMenuItems({
   resumeId,
   onStatusChange,
 }: {
   resumeId: string;
   onStatusChange?: (resumeId: string, status: boolean) => void;
 }) {
-  const handleDownload = async (e: React.MouseEvent, resumeId: string) => {
+  const handleDownload = async (e: React.MouseEvent, file: DownloadFile) => {
+    // The card opens the editor on click; a menu item shouldn't.
     e.stopPropagation();
     onStatusChange?.(resumeId, true);
     try {
-      const response = await fetch(`/api/resumes/${resumeId}/pdf`);
-
-      if (!response.ok) {
-        throw new Error("Failed to generate PDF");
-      }
-
-      // Convert response to a blob and trigger browser download
-      const blob = await response.blob();
-      let filename = "resume.pdf";
-      const contentDisposition = response.headers.get("Content-Disposition");
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(/filename="?([^";]+)"?/);
-        if (filenameMatch && filenameMatch[1]) {
-          filename = filenameMatch[1];
-        }
-      }
-
-      downloadObject(filename, blob);
-
-      toast.success("PDF downloaded");
-    } catch (error) {
-      console.error("Error generating PDF:", error);
-      toast.error(
-        "Couldn't generate the PDF. Check your connection and try again.",
-      );
+      await downloadResumeFile(file, resumeId);
     } finally {
       onStatusChange?.(resumeId, false);
     }
   };
 
   return (
-    <DropdownMenuItem onClick={(e) => handleDownload(e, resumeId)}>
-      <FileDown />
-      Download PDF
-    </DropdownMenuItem>
+    <>
+      <DropdownMenuItem onClick={(e) => handleDownload(e, "resume")}>
+        <FileDown />
+        Download PDF
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={(e) => handleDownload(e, "resumeWord")}>
+        <FileText />
+        Download Word
+      </DropdownMenuItem>
+    </>
   );
 }
