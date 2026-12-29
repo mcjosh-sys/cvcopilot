@@ -252,6 +252,14 @@ describe("text jsonb can store", () => {
     expect(question.hint).toBe("Lone here too");
   });
 
+  test("an entry name with a lone surrogate is quoted without it", () => {
+    const evidence = evidenceOf([
+      { id: "experience", heading: "Experience", content: { workExperiences: [{ position: "Lead \ud83d", company: "Kuda", description: "<p>Ran payroll.</p>" }] } },
+    ]);
+    expect(evidence.get("E1.1")!.source).toBe("Lead, Kuda");
+    expect(hasLoneSurrogate([...evidence.values()])).toBe(false);
+  });
+
   test("an answer with a lone surrogate is stored without it", () => {
     const { text } = parseAnswer("q000000001", "Paired 😀, lone \ud83d.");
     expect(text).toBe("Paired 😀, lone .");

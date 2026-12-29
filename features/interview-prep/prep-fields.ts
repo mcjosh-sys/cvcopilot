@@ -111,7 +111,8 @@ function clean(value: unknown, max: number): string {
 
 type BulletSection = { id: string; list: string; prefix: string; source: (item: Record<string, unknown>, n: number) => string };
 
-const oneLine = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
+/** An entry's name or title on one line, storable in jsonb. */
+const oneLine = (value: unknown) => (typeof value === "string" ? storable(value).replace(/\s+/g, " ").trim() : "");
 
 /** The sections whose descriptions are split into bullets the AI can cite. */
 const BULLET_SECTIONS: BulletSection[] = [
