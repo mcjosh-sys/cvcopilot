@@ -221,6 +221,44 @@ describe("parseAnswer", () => {
   });
 });
 
+describe("text jsonb can store", () => {
+  /** True when JSON.stringify had to escape a lone surrogate, which jsonb rejects. */
+  const hasLoneSurrogate = (value: unknown) => /\\u[dD][89a-fA-F]/.test(JSON.stringify(value));
+  // "😀" is two UTF-16 units; each string puts it across a cut.
+  const across = (at: number) => `${"x".repeat(at - 1)}😀${"y".repeat(400)}`;
+
+  test("a cut never splits an emoji: quotes at 600, prompt bullets at 300", () => {
+    const { resume, evidence } = promptEvidence([
+      {
+        id: "experience",
+        heading: "Experience",
+        content: { workExperiences: [{ company: "A", description: `<ul><li>${across(599)}</li><li>${across(299)}</li></ul>` }] },
+      },
+    ]);
+    expect(evidence.get("E1.1")!.text.length).toBeLessThanOrEqual(600);
+    expect(hasLoneSurrogate([...evidence.values()])).toBe(false);
+    expect(hasLoneSurrogate(resume)).toBe(false);
+    expect(resume[0].content.workExperiences[0].bullets[1].text).toBe(`${"x".repeat(298)}…`);
+  });
+
+  test("AI text cut at 300 or 400 keeps whole emoji, and lone surrogates are dropped", () => {
+    const [question] = normalizePrep(
+      [{ group: "gap", question: across(299), why: across(399), hint: "Lone \ud83d here \ude00 too" }],
+      evidenceOf(),
+      ids(),
+    );
+    expect(hasLoneSurrogate(question)).toBe(false);
+    expect(question.question.length).toBeLessThanOrEqual(300);
+    expect(question.hint).toBe("Lone here too");
+  });
+
+  test("an answer with a lone surrogate is stored without it", () => {
+    const { text } = parseAnswer("q000000001", "Paired 😀, lone \ud83d.");
+    expect(text).toBe("Paired 😀, lone .");
+    expect(hasLoneSurrogate(text)).toBe(false);
+  });
+});
+
 describe("buildInterviewPrepPrompt", () => {
   const build = (omitted = 0, jobDescription = "Senior Frontend Engineer. React, payments.") =>
     buildInterviewPrepPrompt({

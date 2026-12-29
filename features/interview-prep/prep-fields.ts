@@ -68,19 +68,34 @@ export type PrepQuestion = {
   hint: string;
 };
 
-/** "Some text…", cut to `max` characters. */
+/**
+ * What Postgres can't store in jsonb: NUL, and a surrogate that isn't half of
+ * a pair (JSON.stringify writes one as "\ud83d", which jsonb rejects).
+ */
+const UNSTORABLE = new RegExp(
+  [
+    "\\u0000",
+    "[\\ud800-\\udbff](?![\\udc00-\\udfff])", // a high surrogate with no low one after it
+    "(?<![\\ud800-\\udbff])[\\udc00-\\udfff]", // a low surrogate with no high one before it
+  ].join("|"),
+  "g",
+);
+
+/** The text without anything jsonb would reject. */
+const storable = (text: string) => text.replace(UNSTORABLE, "");
+
+/** "Some text…", cut to `max` UTF-16 units without splitting a surrogate pair (an emoji). */
 function cut(text: string, max: number): string {
-  return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
+  if (text.length <= max) return text;
+  let end = max - 1;
+  if (/[\ud800-\udbff]/.test(text[end - 1])) end--;
+  return `${text.slice(0, end).trimEnd()}…`;
 }
 
-/** Postgres can't store NUL in text or jsonb. */
-const NUL = /\u0000/g;
-
-/** An AI string as plain text on one line: no tags, entities, markdown bold or NUL. */
+/** An AI string as plain text on one line: no tags, entities, markdown bold or unstorable characters. */
 function clean(value: unknown, max: number): string {
   if (typeof value !== "string") return "";
-  const text = value
-    .replace(NUL, "")
+  const text = storable(value)
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
@@ -149,7 +164,7 @@ export function promptEvidence(resume: AIResume): PromptEvidence {
         const cited: { id: string; text: string }[] = [];
         [...paragraphs, ...bullets].forEach((line, j) => {
           const ref = `${kind.prefix}${i + 1}.${j + 1}`;
-          const quote = line.replace(NUL, "");
+          const quote = storable(line);
           if (evidence.size >= MAX_PROMPT_BULLETS) {
             omitted++;
             return;
@@ -273,15 +288,15 @@ export function storedAnswers(value: unknown, questions: PrepQuestion[]): Record
 
 /**
  * Server: an answer to save. The id must look like a question id; the text is
- * kept as typed (line endings made regular, NUL removed) and empty text means
- * "remove the answer".
+ * kept as typed (line endings made regular, unstorable characters removed)
+ * and empty text means "remove the answer".
  */
 export function parseAnswer(questionId: unknown, answer: unknown): { questionId: string; text: string } {
   if (typeof questionId !== "string" || !QUESTION_ID.test(questionId)) {
     throw new AppError("Question not found", { status: 404 });
   }
   if (typeof answer !== "string") throw new InputError("Check your answer.");
-  const text = answer.replace(/\r\n?/g, "\n").replace(NUL, "");
+  const text = storable(answer.replace(/\r\n?/g, "\n"));
   if (text.length > MAX_ANSWER_LENGTH) {
     throw new InputError(`Keep your answer under ${MAX_ANSWER_LENGTH.toLocaleString("en")} characters.`);
   }
