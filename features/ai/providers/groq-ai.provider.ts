@@ -15,7 +15,12 @@ export class GroqAIProvider extends AIProvider {
 
   async generate(messages: PromptMessages): Promise<string> {
     const response = await this.client.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+      // The fallback when Gemini fails. Groq retired llama-3.3-70b-versatile;
+      // list the models a key can use with GET https://api.groq.com/openai/v1/models.
+      model: "openai/gpt-oss-120b",
+      // A reasoning model: keep its reasoning short and out of the reply.
+      reasoning_effort: "low",
+      include_reasoning: false,
       messages: messages.map((p) => {
         return {
           role: p.role,
