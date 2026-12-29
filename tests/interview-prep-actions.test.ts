@@ -3,6 +3,7 @@ import { CHILD_LISTS } from "@/features/resume/helpers/child-rows";
 import type { PromptMessages } from "@/features/ai/prompts";
 import { COLUMNS } from "./fake-resume-db";
 import { fakeLimitModels, resetTables, tables } from "./fake-limit-tables";
+import { lexicalBullets } from "./lexical-fixture";
 
 type Row = Record<string, unknown>;
 
@@ -147,7 +148,8 @@ function storedResume(extra: Row = {}): Row {
         isCurrent: true,
         startDate: null,
         endDate: null,
-        description: "<ul><li>Built the merchant dashboard in React.</li><li>Cut checkout errors by 30%.</li></ul>",
+        // As the editor stores it: Lexical JSON, which needs a DOM to read.
+        description: lexicalBullets(["Built the merchant dashboard in React.", "Cut checkout errors by 30%."]),
       },
     ],
     ...extra,

@@ -4,7 +4,7 @@ import { meteredAICall, parseAIReply } from "@/features/ai/metered-call";
 import { buildInterviewPrepPrompt } from "@/features/ai/prompts/interview-prep.prompt";
 import { getMultiProvider } from "@/features/ai/providers/factory";
 import { resumeHasMaterial } from "@/features/ai/resume-material";
-import { parseResume, stepsToAIResume } from "@/features/editor/helpers/resume-helpers";
+import { shownAIResume } from "@/features/ai/shown-resume";
 import type { RawResume } from "@/features/resume/actions/resume.actions";
 import { RESUME_LISTS } from "@/features/resume/helpers/resume-lists";
 import { returnLimits } from "@/lib/action-result";
@@ -132,10 +132,7 @@ export async function writeInterviewPrep(jobId: string, request: { resumeId: str
     if (!job.jobDescription.trim()) {
       throw new InputError("Add the job description to this job first. The questions are written from it.");
     }
-    // The resume as the AI sees it everywhere else: the sections shown on
-    // the page, without the header.
-    const { steps } = parseResume(stored as unknown as RawResume);
-    const shown = stepsToAIResume(steps.filter((s) => s.enabled && s.id !== "header"));
+    const shown = shownAIResume(stored as unknown as RawResume);
     if (!resumeHasMaterial(shown)) {
       throw new InputError(
         "Add your experience, projects or skills to the resume first. The questions use what the resume shows.",
