@@ -20,6 +20,7 @@ enum AIFeature {
   BULLETS
   IMPORT
   COVER_LETTER
+  INTERVIEW_PREP
 }
 
 enum SectionType {
@@ -104,6 +105,7 @@ model Resume {
   applications    JobApplication[]
   coverLetter     CoverLetter?
   share           ResumeShare?
+  interviewPreps  InterviewPrep[]
 
   isDeleted Boolean @default(false)
 
@@ -383,6 +385,8 @@ model JobApplication {
   resumeId String?
   resume   Resume? @relation(fields: [resumeId], references: [id], onDelete: SetNull)
 
+  interviewPrep InterviewPrep?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -425,4 +429,35 @@ model ResumeShare {
 
   @@index([userId])
   @@map("resume_shares")
+}
+
+/// Likely interview questions for one job on the board, written by the AI from
+/// the job description and a resume. See features/interview-prep.
+model InterviewPrep {
+  id     String @id @default(cuid())
+  userId String
+
+  /// One prep per job; deleting the job deletes it.
+  jobApplicationId String         @unique
+  jobApplication   JobApplication @relation(fields: [jobApplicationId], references: [id], onDelete: Cascade)
+
+  /// The resume the questions were written from. Deleting it keeps the prep.
+  resumeId String?
+  resume   Resume? @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+
+  /// PrepQuestion[] (features/interview-prep/prep-fields.ts), each with a random
+  /// id and the user's own bullets quoted as they were when it was written.
+  questions Json
+  /// Question id -> the user's answer notes. Saved one key at a time by a
+  /// single UPDATE, so saves of different questions never overwrite each other.
+  answers   Json     @default("{}")
+  /// When the current questions were written.
+  writtenAt DateTime @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([resumeId])
+  @@map("interview_preps")
 }

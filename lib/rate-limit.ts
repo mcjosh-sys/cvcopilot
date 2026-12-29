@@ -18,6 +18,7 @@ export const RATE_LIMITS = {
   suggestions: { limit: 5, windowMs: 60_000 },
   import: { limit: 3, windowMs: 60_000 },
   coverLetter: { limit: 5, windowMs: 60_000 },
+  interviewPrep: { limit: 5, windowMs: 60_000 },
   // Shared resumes are public, so their PDFs are limited per visitor IP, per
   // link and overall: each one starts a browser, and IPs are cheap to rotate.
   // A visitor gets a short burst across links (sharePdfIp) and a few copies
