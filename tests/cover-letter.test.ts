@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildCoverLetterPrompt } from "@/features/ai/prompts/cover-letter.prompt";
+import { resumeHasMaterial } from "@/features/ai/resume-material";
 import {
   MAX_LETTER_LENGTH,
   greeting,
@@ -7,7 +8,6 @@ import {
   normalizeLetterDraft,
   parseDraftRequest,
   parseLetterInput,
-  resumeHasMaterial,
   signOff,
   wordCount,
 } from "@/features/cover-letter/letter-fields";
