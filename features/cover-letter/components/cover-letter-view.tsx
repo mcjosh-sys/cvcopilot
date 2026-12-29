@@ -1,6 +1,6 @@
 "use client";
 
-import { DownloadPdfButton } from "@/components/download-pdf-button";
+import { DownloadFileButton } from "@/components/download-file-button";
 import { UpgradePrompt } from "@/components/upgrade-prompt";
 import { Button } from "@/components/ui/button";
 import {
@@ -299,7 +299,7 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
             <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
               {STATUS_TEXT[status]}
             </p>
-            <DownloadPdfButton
+            <DownloadFileButton
               file="coverLetter"
               variant="outline"
               size="sm"
@@ -312,7 +312,7 @@ function LetterEditor({ resumeId, initial }: { resumeId: string; initial: CoverL
             >
               <Download aria-hidden="true" />
               Download letter
-            </DownloadPdfButton>
+            </DownloadFileButton>
           </CardAction>
         </CardHeader>
 

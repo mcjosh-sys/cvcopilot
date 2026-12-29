@@ -1,6 +1,5 @@
 "use client";
 
-import { DownloadPdfButton } from "@/components/download-pdf-button";
 import { useResumeJob } from "@/features/applications/hooks/use-resume-job";
 import type { ResumeJob } from "@/features/applications/actions/applications.actions";
 import { useAtsReport } from "@/features/ats/hooks/use-ats-report";
@@ -12,10 +11,11 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { useFromNow } from "@/hooks/use-from-now";
 import { cn } from "@/lib/utils";
 import { ShareDialog } from "@/features/share/components/share-dialog";
-import { Briefcase, Download, Loader2, Menu, Redo2, Save, Share2, Undo2 } from "lucide-react";
+import { Briefcase, Loader2, Menu, Redo2, Save, Share2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { ComponentProps, useState } from "react";
 import { useEditorContext } from "../contexts/editor-context";
+import { EditorDownloadMenu } from "./editor-download-menu";
 
 /** Ghost controls on the cloth band: chalk text, faint chalk wash on hover. */
 const CHALK_GHOST =
@@ -121,15 +121,7 @@ export function EditorShellHeader() {
             >
               <Share2 aria-hidden="true" />
             </Button>
-            <DownloadPdfButton
-              variant="tape"
-              size="icon-sm"
-              aria-label="Download PDF"
-              title="Download PDF"
-              prepare={flush}
-              type="button"
-              className="ml-1"
-            />
+            <EditorDownloadMenu prepare={flush} compact />
           </div>
         </div>
         {job && (
@@ -190,14 +182,7 @@ export function EditorShellHeader() {
               <Share2 className="size-4" aria-hidden="true" />
               <span>Share</span>
             </Button>
-            <DownloadPdfButton
-              variant="tape"
-              prepare={flush}
-              type="button"
-            >
-              <Download className="size-4" />
-              <span>Download PDF</span>
-            </DownloadPdfButton>
+            <EditorDownloadMenu prepare={flush} />
           </div>
         </div>
       </header>
