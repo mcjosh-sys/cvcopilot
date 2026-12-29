@@ -7,9 +7,10 @@
  * Both functions spin up a lightweight, headless Lexical editor with the same
  * node set used by RichTextEditor so the round-trip is lossless.
  *
- * NOTE: `htmlToEditorState` requires a DOM environment (browser or a jsdom
- * context in tests) because Lexical's HTML importer relies on DOMParser.
- * `editorStateToHtml` is universal — it runs synchronously via `read()`.
+ * NOTE: both need a DOM. `htmlToEditorState` uses DOMParser, and
+ * `editorStateToHtml` uses Lexical's `$generateHtmlFromNodes`, which throws
+ * without a `document`. On the server, call them inside `runWithDom`
+ * (lib/dom.ts); `shownAIResume` does that for the AI's view of a resume.
  */
 
 import { $generateHtmlFromNodes, $generateNodesFromDOM } from "@lexical/html";

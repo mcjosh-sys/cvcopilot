@@ -2,8 +2,8 @@
 
 import { buildCoverLetterPrompt } from "@/features/ai/prompts/cover-letter.prompt";
 import { meteredAICall, parseAIReply } from "@/features/ai/metered-call";
+import { shownAIResume } from "@/features/ai/shown-resume";
 import { getMultiProvider } from "@/features/ai/providers/factory";
-import { parseResume, stepsToAIResume } from "@/features/editor/helpers/resume-helpers";
 import type { RawResume } from "@/features/resume/actions/resume.actions";
 import { RESUME_LISTS } from "@/features/resume/helpers/resume-lists";
 import { returnLimits } from "@/lib/action-result";
@@ -111,10 +111,7 @@ export async function writeCoverLetterDraft(resumeId: string, request: DraftRequ
       include: RESUME_LISTS,
     });
     if (!stored) throw new AppError("Resume not found", { status: 404 });
-    // The resume as the AI sees it everywhere else: the sections shown on
-    // the page, without the header (the page prints the name and contact).
-    const { steps } = parseResume(stored as unknown as RawResume);
-    const resume = stepsToAIResume(steps.filter((s) => s.enabled && s.id !== "header"));
+    const resume = shownAIResume(stored as unknown as RawResume);
     // With nothing to cite, the AI writes about the gaps instead of a letter.
     // Refused before the rate limit or a credit is counted.
     if (!resumeHasMaterial(resume)) {

@@ -3,6 +3,7 @@ import { CHILD_LISTS } from "@/features/resume/helpers/child-rows";
 import type { PromptMessages } from "@/features/ai/prompts";
 import { COLUMNS } from "./fake-resume-db";
 import { fakeLimitModels, resetTables, tables } from "./fake-limit-tables";
+import { lexicalBullets } from "./lexical-fixture";
 
 type Row = Record<string, unknown>;
 
@@ -222,6 +223,35 @@ describe("writeCoverLetterDraft", () => {
     expect(user).toContain("<job_description>\nSenior Frontend Engineer. React, TypeScript, payments.\n</job_description>");
     expect(user).toContain("payment dashboards at Paystack");
     expect(user).not.toContain("ada@example.com");
+  });
+
+  test("an entry written in the editor (Lexical JSON) reaches the AI as text", async () => {
+    // Converting Lexical JSON to HTML needs a DOM, which a server action doesn't
+    // have: before shownAIResume this threw, and the action failed.
+    resumes = [
+      storedResume({
+        sections: [{ sectionType: "WORK_EXPERIENCE", order: 1, enabled: true, title: "Experience", icon: "star" }],
+        workExperiences: [
+          {
+            id: "w1",
+            resumeId: "resume_1",
+            order: 0,
+            position: "Frontend Engineer",
+            company: "Paystack",
+            isCurrent: true,
+            startDate: null,
+            endDate: null,
+            description: lexicalBullets(["Built the merchant dashboard in React.", "Cut checkout errors by 30%."]),
+          },
+        ],
+      }),
+    ];
+    expect((await writeCoverLetterDraft("resume_1", DRAFT)).ok).toBe(true);
+    const user = prompts[0].find((m) => m.role === "user")!.content;
+    expect(user).toContain("Built the merchant dashboard in React.");
+    expect(user).toContain("Cut checkout errors by 30%.");
+    expect(user).not.toContain('"root"');
+    expect(typeof document).toBe("undefined");
   });
 
   test("an empty draft gives the credit back", async () => {
