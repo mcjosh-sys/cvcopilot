@@ -115,6 +115,14 @@ export function DeleteResumeDialog({
         onDeleted();
         return;
       }
+      if (result.code === "NOT_FOUND") {
+        // Deleted in another tab: the list just needs to catch up.
+        toast.success("That resume was already deleted.");
+        setLoaded({ kind: "loading" });
+        onOpenChange(false);
+        onDeleted();
+        return;
+      }
       // Something changed since the dialog opened: show what it's like now.
       setNotice(
         result.code === "RESUME_IN_USE"

@@ -131,6 +131,12 @@ describe("getResumeDeleteInfo", () => {
 });
 
 describe("deleteResume", () => {
+  test("deleting twice, as from two tabs: the second finds it gone", async () => {
+    expect(await deleteResume("resume_1")).toEqual({ ok: true });
+    expect(await deleteResume("resume_1")).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(deletedPhotos).toEqual(["https://utfs.io/f/photo_1"]);
+  });
+
   test("a resume no job uses is deleted, with its photo", async () => {
     jobs = [job("job_1", "resume_2")];
     expect(await deleteResume("resume_1")).toEqual({ ok: true });
@@ -190,12 +196,13 @@ describe("deleteResume", () => {
     expect(resumes[0].isDeleted).toBe(false);
   });
 
-  test("someone else's or an already deleted resume isn't found", async () => {
+  test("someone else's or an already deleted resume isn't found, and nothing changes", async () => {
     const before = structuredClone({ resumes, jobs });
-    await expect(deleteResume("resume_theirs")).rejects.toThrow("Resume not found");
-    await expect(deleteResume("resume_deleted")).rejects.toThrow("Resume not found");
+    const notFound = { ok: false, code: "NOT_FOUND" } as const;
+    expect(await deleteResume("resume_theirs")).toEqual(notFound);
+    expect(await deleteResume("resume_deleted")).toEqual(notFound);
     userId = "user_2";
-    await expect(deleteResume("resume_1", { moveJobsTo: "resume_theirs" })).rejects.toThrow("Resume not found");
+    expect(await deleteResume("resume_1", { moveJobsTo: "resume_theirs" })).toEqual(notFound);
     expect({ resumes, jobs }).toEqual(before);
     expect(deletedPhotos).toEqual([]);
   });

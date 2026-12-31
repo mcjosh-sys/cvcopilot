@@ -350,6 +350,8 @@ export async function getResumeDeleteInfo(id: string): Promise<ResumeDeleteInfo>
  */
 export type ResumeDeleteResult =
   | { ok: true }
+  /** Not the user's, or already deleted (from another tab, say). */
+  | { ok: false; code: "NOT_FOUND" }
   | { ok: false; code: "RESUME_IN_USE"; jobCount: number }
   | { ok: false; code: "MOVE_TARGET_GONE"; error: string };
 
@@ -370,7 +372,7 @@ export async function deleteResume(
         where: { id, userId, isDeleted: false },
         select: { photoUrl: true },
       });
-      if (!resume) throw new AppError("Resume not found", { status: 404 });
+      if (!resume) return { ok: false, code: "NOT_FOUND" } as const;
 
       if (moveJobsTo) {
         const target =
