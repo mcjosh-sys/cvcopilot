@@ -1,5 +1,6 @@
 "use client";
 
+import { usePlanChanged } from "@/hooks/use-plan-changed";
 import { DownloadFileButton } from "@/components/download-file-button";
 import { UpgradePrompt } from "@/components/upgrade-prompt";
 import { Button } from "@/components/ui/button";
@@ -253,6 +254,12 @@ function LetterEditor({
     if (edit.tone) setTone(edit.tone);
   };
   const [usage, setUsage] = useState(initialUsage);
+  // A trial started from the upgrade prompt brings Pro's credits without a reload.
+  usePlanChanged(() => {
+    getAIUsageSummary()
+      .then((items) => setUsage(items.find((item) => item.feature === "COVER_LETTER") ?? null))
+      .catch(() => {});
+  });
   const [writing, setWriting] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);

@@ -2,14 +2,14 @@
 
 import { Button } from "@/components/ui/button";
 import { startTrial } from "@/features/billing/trial.actions";
-import { PLAN_CHANGED_EVENT, TRIAL_DAYS } from "@/lib/plans";
+import { DATE_TIME_ZONE, PLAN_CHANGED_EVENT, TRIAL_DAYS } from "@/lib/plans";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
 const day = (date: Date) =>
-  new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: DATE_TIME_ZONE });
 
 /** Starts the account's one free week of Pro. */
 export function TrialButton({

@@ -8,7 +8,7 @@ import Link from "next/link";
 import { getBillingData } from "./actions";
 import { CancelSubscriptionButton } from "./cancel-button";
 import { TrialButton } from "@/components/trial-button";
-import { TRIAL_DAYS } from "@/lib/plans";
+import { DATE_TIME_ZONE, TRIAL_DAYS } from "@/lib/plans";
 
 export const metadata = {
   title: "Billing",
@@ -17,10 +17,12 @@ export const metadata = {
 
 function fmt(date: Date | null) {
   if (!date) return "Not available";
+  // Lagos time, as the trial toast shows it: the server runs in UTC.
   return date.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: DATE_TIME_ZONE,
   });
 }
 

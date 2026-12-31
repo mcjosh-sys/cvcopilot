@@ -6,6 +6,7 @@ import { useResume } from "@/hooks/use-resume";
 import { Plan } from "@/lib/generated/prisma";
 import { UsageSummaryItem } from "@/lib/subscription";
 import { getUserPlanDetails } from "@/server/action";
+import { usePlanChanged } from "@/hooks/use-plan-changed";
 import { BaseProps } from "@/types/component.types";
 import { useEffect, useState } from "react";
 import { ImSpinner2 } from "react-icons/im";
@@ -56,6 +57,10 @@ export default function EditorProvider({ children }: BaseProps) {
   useEffect(() => {
     getUserPlanDetails().then((res) => setUsageDetails({ ...res, isLoaded: true }));
   }, []);
+  // A trial started from an upgrade prompt unlocks templates and AI here at once.
+  usePlanChanged(() => {
+    getUserPlanDetails().then((res) => setUsageDetails({ ...res, isLoaded: true }));
+  });
 
   // Read once: drop it from the address, so a reload doesn't open Tailor again.
   useEffect(() => {

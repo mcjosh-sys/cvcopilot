@@ -8,7 +8,7 @@ import {
   MobileMenuTrigger,
 } from "@/components/ui/mobile-menu";
 import { getCurrentPlan } from "@/features/ai/actions/usage.action";
-import { PLAN_CHANGED_EVENT } from "@/lib/plans";
+import { usePlanChanged } from "@/hooks/use-plan-changed";
 import { UserButton } from "@clerk/nextjs";
 import { CreditCard } from "lucide-react";
 import Link from "next/link";
@@ -30,16 +30,15 @@ const isCurrent = (pathname: string, paths: string[]) =>
 function PlanBadge() {
   const [plan, setPlan] = useState<"FREE" | "PRO" | "TEAM" | null>(null);
 
+  const load = () =>
+    getCurrentPlan()
+      .then((p) => setPlan(p as "FREE" | "PRO" | "TEAM"))
+      .catch(() => {});
+
   useEffect(() => {
-    const load = () =>
-      getCurrentPlan()
-        .then((p) => setPlan(p as "FREE" | "PRO" | "TEAM"))
-        .catch(() => {});
     load();
-    // A trial started in this tab changes the plan without a reload.
-    window.addEventListener(PLAN_CHANGED_EVENT, load);
-    return () => window.removeEventListener(PLAN_CHANGED_EVENT, load);
   }, []);
+  usePlanChanged(load);
 
   if (!plan) return null;
 
