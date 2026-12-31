@@ -1,5 +1,6 @@
 "use client";
 
+import { pickJob } from "@/features/cover-letter/picked-job";
 import { useAppSearchParams } from "@/hooks/use-app-search-params";
 import { useSearchParams } from "next/navigation";
 import { useResume } from "@/hooks/use-resume";
@@ -25,10 +26,19 @@ function isApplePlatform() {
 export default function EditorProvider({ children }: BaseProps) {
   // `?tailor=1` comes from "Make a resume for this job": the copy opens with
   // the Tailor dialog ready, and on phones in the copilot that holds it.
-  // `?view=letter` comes from the board's "Cover letter": it opens that view.
+  // `?view=letter&job=` comes from the board's "Cover letter": it opens that
+  // view on that job's letter. Both are read here, on the first render: the
+  // letter view mounts only once the resume loads, after the effect below has
+  // dropped them from the address.
   const searchParams = useSearchParams();
   const [tailorOpen, setTailorOpen] = useState(() => searchParams.get("tailor") === "1");
-  const [opensLetter] = useState(() => !tailorOpen && searchParams.get("view") === "letter");
+  const [opensLetter] = useState(() => {
+    const opens = !tailorOpen && searchParams.get("view") === "letter";
+    const resumeId = searchParams.get("id");
+    const job = searchParams.get("job");
+    if (opens && resumeId && job) pickJob(resumeId, job);
+    return opens;
+  });
   const [activeMobileMode, setActiveMobileMode] = useState<MobileEditorMode>(() =>
     tailorOpen ? "copilot" : opensLetter ? "letter" : "edit",
   );
@@ -60,8 +70,7 @@ export default function EditorProvider({ children }: BaseProps) {
   }, []);
 
   // Read once: drop them from the address, so a reload doesn't open Tailor
-  // again, or the letter (`view`, and `job`, which the letter view reads on
-  // its first render) after the user has moved on.
+  // again, or the board's letter after the user has picked another.
   useEffect(() => {
     const url = new URL(window.location.href);
     if (!["tailor", "view", "job"].some((key) => url.searchParams.has(key))) return;
