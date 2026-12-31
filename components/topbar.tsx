@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 const NAV = [
   { name: "Resumes", href: "/dashboard", paths: ["/dashboard", "/resumes"] },
   { name: "Applications", href: "/applications", paths: ["/applications"] },
+  { name: "Cover letters", href: "/cover-letters", paths: ["/cover-letters"] },
 ];
 
 const isCurrent = (pathname: string, paths: string[]) =>

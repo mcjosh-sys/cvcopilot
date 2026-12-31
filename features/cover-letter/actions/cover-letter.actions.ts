@@ -6,11 +6,12 @@ import { resumeHasMaterial } from "@/features/ai/resume-material";
 import { shownAIResume } from "@/features/ai/shown-resume";
 import { getMultiProvider } from "@/features/ai/providers/factory";
 import type { RawResume } from "@/features/resume/actions/resume.actions";
+import { BOARD_LIMIT } from "@/features/applications/application-fields";
 import { RESUME_LISTS } from "@/features/resume/helpers/resume-lists";
 import { returnLimits } from "@/lib/action-result";
 import { prisma } from "@/lib/db";
 import { AppError, InputError } from "@/lib/errors";
-import { AIFeature } from "@/lib/generated/prisma";
+import { AIFeature, type ApplicationStatus } from "@/lib/generated/prisma";
 import { parseAIJSON } from "@/lib/utils";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getUserId } from "@/server/action";
@@ -19,6 +20,7 @@ import {
   parseDraftRequest,
   parseLetterInput,
   parseLetterJob,
+  wordCount,
   type DraftRequest,
   type LetterInput,
   type LetterJobInput,
@@ -42,6 +44,31 @@ export type CoverLetterDetails = {
   /** The job's resume. Null when it has none, or it was deleted. */
   resume: LetterResume | null;
   /** The user's resumes, most recently edited first, to change or choose the job's. */
+  resumes: ResumeChoice[];
+};
+
+/** A written letter, as the Cover letters page lists it. */
+export type LetterRow = {
+  jobId: string;
+  company: string;
+  role: string;
+  status: ApplicationStatus;
+  /** The job's resume. Null when it has none, or it was deleted. */
+  resumeTitle: string | null;
+  words: number;
+  updatedAt: Date;
+};
+
+/** A job the New cover letter dialog can start a letter for. */
+export type LetterlessJob = { id: string; company: string; role: string };
+
+/** The Cover letters page: the written letters, and what a new one can be for. */
+export type CoverLettersPage = {
+  /** Letters with words in them, most recently edited first. */
+  letters: LetterRow[];
+  /** Jobs with no letter yet, or an emptied one, most recently changed first. */
+  jobsWithoutLetter: LetterlessJob[];
+  /** For a letter to a new job. */
   resumes: ResumeChoice[];
 };
 
@@ -94,11 +121,7 @@ export async function getCoverLetter(jobId: string): Promise<CoverLetterDetails>
   if (!job) throw new AppError("Job not found", { status: 404 });
   // A deleted resume counts as none.
   const resume = job.resume && job.resume.userId === userId && !job.resume.isDeleted ? job.resume : null;
-  const resumes = await prisma.resume.findMany({
-    where: { userId, isDeleted: false },
-    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-    select: { id: true, title: true },
-  });
+  const resumes = await liveResumes(userId);
   return {
     jobId: job.id,
     company: job.company,
@@ -107,7 +130,69 @@ export async function getCoverLetter(jobId: string): Promise<CoverLetterDetails>
     body: job.coverLetter?.body ?? "",
     jobDescription: job.jobDescription.trim() ? job.jobDescription : (resume?.jobDescription ?? ""),
     resume: resume ? toLetterResume(resume) : null,
-    resumes: resumes.map((row) => ({ id: row.id, title: row.title || "Untitled resume" })),
+    resumes,
+  };
+}
+
+/** The user's resumes, most recently edited first. */
+async function liveResumes(userId: string): Promise<ResumeChoice[]> {
+  const rows = await prisma.resume.findMany({
+    where: { userId, isDeleted: false },
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+    select: { id: true, title: true },
+  });
+  return rows.map((row) => ({ id: row.id, title: row.title || "Untitled resume" }));
+}
+
+/**
+ * The Cover letters page. A letter counts once it has words in it; saved
+ * bodies are tidied, so an emptied one is stored as "", and its job can
+ * start a letter again.
+ */
+export async function getCoverLettersPage(): Promise<CoverLettersPage> {
+  const userId = await getUserId();
+  const [letters, jobs, resumes] = await Promise.all([
+    prisma.coverLetter.findMany({
+      where: { userId, body: { not: "" } },
+      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      take: BOARD_LIMIT,
+      select: {
+        body: true,
+        updatedAt: true,
+        jobApplication: {
+          select: {
+            id: true,
+            company: true,
+            role: true,
+            status: true,
+            resume: { select: { userId: true, title: true, isDeleted: true } },
+          },
+        },
+      },
+    }),
+    prisma.jobApplication.findMany({
+      where: { userId, OR: [{ coverLetter: { is: null } }, { coverLetter: { is: { body: "" } } }] },
+      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      take: BOARD_LIMIT,
+      select: { id: true, company: true, role: true },
+    }),
+    liveResumes(userId),
+  ]);
+  return {
+    letters: letters.map(({ body, updatedAt, jobApplication: job }) => {
+      const resume = job.resume && job.resume.userId === userId && !job.resume.isDeleted ? job.resume : null;
+      return {
+        jobId: job.id,
+        company: job.company,
+        role: job.role,
+        status: job.status,
+        resumeTitle: resume ? resume.title || "Untitled resume" : null,
+        words: wordCount(body),
+        updatedAt,
+      };
+    }),
+    jobsWithoutLetter: jobs,
+    resumes,
   };
 }
 
