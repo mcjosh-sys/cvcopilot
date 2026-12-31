@@ -225,7 +225,7 @@ export async function createApplication(input: ApplicationInput) {
     const userId = await getUserId();
     const data = parseApplicationInput(input);
     await enforceRateLimit("applications", userId);
-    const resumeId = data.resumeId ? await ownedResumeId(userId, data.resumeId) : null;
+    const resumeId = await ownedResumeId(userId, data.resumeId);
     const row = await prisma.jobApplication.create({
       data: {
         ...formFields(data),
@@ -246,12 +246,9 @@ export async function updateApplication(id: string, input: ApplicationInput) {
     const data = parseApplicationInput(input);
     const current = await findOwned(userId, checkId(id));
     // Sending back the resume that's already linked changes nothing, even if
-    // it was deleted since.
-    let resumeId: string | null | undefined = undefined;
-    if (data.resumeId === null) resumeId = null;
-    else if (data.resumeId && data.resumeId !== current.resumeId) {
-      resumeId = await ownedResumeId(userId, data.resumeId);
-    }
+    // it was deleted since. A job's resume can change, but not go.
+    const resumeId =
+      data.resumeId === current.resumeId ? undefined : await ownedResumeId(userId, data.resumeId);
     const row = await prisma.jobApplication.update({
       where: { id: current.id, userId },
       data: {

@@ -28,7 +28,8 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { cloneResume, deleteResume } from "../actions/resume.actions";
+import { cloneResume } from "../actions/resume.actions";
+import { DeleteResumeDialog } from "./modals/delete-resume-dialog";
 import { RenameResumeModal } from "./modals/rename-resume-modal";
 import { ShareDialog } from "@/features/share/components/share-dialog";
 
@@ -93,7 +94,7 @@ export function ResumeCard({
   const navigate = useNavigate();
   const router = useRouter();
   const lastEdited = useFromNow(resume.updatedAt);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isCloning, setIsCloning] = useState(false);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
@@ -149,17 +150,9 @@ export function ResumeCard({
     }
   };
 
-  const handleDelete = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (isDeleting) return;
-    setIsDeleting(true);
-    try {
-      await deleteResume(resume.id);
-      onDeleted?.(resume.id);
-      router.refresh();
-    } finally {
-      setIsDeleting(false);
-    }
+  const handleDeleted = () => {
+    onDeleted?.(resume.id);
+    router.refresh();
   };
 
   // The ATS readiness score is saved with the resume. Resumes last saved before
@@ -171,7 +164,6 @@ export function ResumeCard({
       <Card
         className={cn(
           "w-full cursor-pointer gap-4 p-4 transition-colors hover:border-mark/40",
-          isDeleting && "opacity-50 pointer-events-none",
         )}
         onClick={handleEdit}
       >
@@ -202,12 +194,11 @@ export function ResumeCard({
             title={resumeTitle}
             isDownloading={!!isDownloading[resume.id]}
             isCloning={isCloning}
-            isDeleting={isDeleting}
             onEdit={handleEdit}
             onRename={() => setIsRenameOpen(true)}
             onShare={() => setIsShareOpen(true)}
             onClone={handleClone}
-            onDelete={handleDelete}
+            onDelete={() => setIsDeleteOpen(true)}
             download={
               <DownloadMenuItems
                 resumeId={resume.id}
@@ -248,6 +239,13 @@ export function ResumeCard({
         initialTitle={resumeTitle}
         onRenamed={(_, newTitle) => setResumeTitle(newTitle)}
       />
+      <DeleteResumeDialog
+        resumeId={resume.id}
+        title={resumeTitle}
+        open={isDeleteOpen}
+        onOpenChange={setIsDeleteOpen}
+        onDeleted={handleDeleted}
+      />
     </>
   );
 }
@@ -262,7 +260,7 @@ export function ResumeListItem({
   const navigate = useNavigate();
   const router = useRouter();
   const lastEdited = useFromNow(resume.updatedAt);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isCloning, setIsCloning] = useState(false);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
@@ -315,17 +313,9 @@ export function ResumeListItem({
     }
   };
 
-  const handleDelete = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (isDeleting) return;
-    setIsDeleting(true);
-    try {
-      await deleteResume(resume.id);
-      onDeleted?.(resume.id);
-      router.refresh();
-    } finally {
-      setIsDeleting(false);
-    }
+  const handleDeleted = () => {
+    onDeleted?.(resume.id);
+    router.refresh();
   };
 
   // The ATS readiness score is saved with the resume. Resumes last saved before
@@ -337,7 +327,6 @@ export function ResumeListItem({
       <div
         className={cn(
           "grid cursor-pointer grid-cols-[2rem_minmax(0,1fr)_2rem] items-center gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-accent/40 [grid-template-areas:'avatar_title_menu'_'._fit_fit'] sm:grid-cols-[2rem_minmax(0,1fr)_7rem_9rem_2rem] sm:[grid-template-areas:'avatar_title_template_fit_menu']",
-          isDeleting && "opacity-50 pointer-events-none",
         )}
         onClick={handleEdit}
       >
@@ -395,12 +384,11 @@ export function ResumeListItem({
             title={resumeTitle}
             isDownloading={!!isDownloading[resume.id]}
             isCloning={isCloning}
-            isDeleting={isDeleting}
             onEdit={handleEdit}
             onRename={() => setIsRenameOpen(true)}
             onShare={() => setIsShareOpen(true)}
             onClone={handleClone}
-            onDelete={handleDelete}
+            onDelete={() => setIsDeleteOpen(true)}
             download={
               <DownloadMenuItems
                 resumeId={resume.id}
@@ -419,6 +407,13 @@ export function ResumeListItem({
         initialTitle={resumeTitle}
         onRenamed={(_, newTitle) => setResumeTitle(newTitle)}
       />
+      <DeleteResumeDialog
+        resumeId={resume.id}
+        title={resumeTitle}
+        open={isDeleteOpen}
+        onOpenChange={setIsDeleteOpen}
+        onDeleted={handleDeleted}
+      />
     </>
   );
 }
@@ -432,7 +427,6 @@ function ResumeActionsMenu({
   title,
   isDownloading,
   isCloning,
-  isDeleting,
   onEdit,
   onRename,
   onShare,
@@ -443,12 +437,11 @@ function ResumeActionsMenu({
   title: string;
   isDownloading: boolean;
   isCloning: boolean;
-  isDeleting: boolean;
   onEdit: () => void;
   onRename: () => void;
   onShare: () => void;
   onClone: (e: React.MouseEvent) => void;
-  onDelete: (e: React.MouseEvent) => void;
+  onDelete: () => void;
   download: React.ReactNode;
 }) {
   return (
@@ -498,11 +491,13 @@ function ResumeActionsMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
-          onClick={onDelete}
-          disabled={isDeleting}
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete();
+          }}
         >
           <Trash2 />
-          {isDeleting ? "Deleting…" : "Delete"}
+          Delete…
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

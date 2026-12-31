@@ -319,19 +319,95 @@ export async function getUserResumes(limit?: number) {
   });
 }
 
-/** Removes a resume from the user's list, along with its photo. */
-export async function deleteResume(id: string) {
+/** What deleting a resume would touch, for the confirm dialog. */
+export type ResumeDeleteInfo = {
+  /** Jobs on the board that use the resume. */
+  jobCount: number;
+  /** The user's other resumes, most recently edited first. */
+  otherResumes: { id: string; title: string }[];
+};
+
+export async function getResumeDeleteInfo(id: string): Promise<ResumeDeleteInfo> {
   const userId = await getUserId();
-  const deleted = await prisma.resume.update({
-    where: { id, userId },
-    data: { isDeleted: true },
-  });
-  // Saves stop once a resume is deleted, so this is its last photo.
-  if (deleted.photoUrl) {
-    await prisma.resume.update({ where: { id, userId }, data: { photoUrl: null } });
-    await releasePhoto(deleted.photoUrl);
-  }
-  return { ...deleted, photoUrl: null };
+  const [jobCount, others] = await Promise.all([
+    prisma.jobApplication.count({ where: { userId, resumeId: id } }),
+    prisma.resume.findMany({
+      where: { userId, isDeleted: false, id: { not: id } },
+      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      select: { id: true, title: true },
+    }),
+  ]);
+  return {
+    jobCount,
+    otherResumes: others.map((r) => ({ id: r.id, title: r.title || "Untitled resume" })),
+  };
+}
+
+/**
+ * Every job needs a resume, so a resume jobs use is only deleted once they
+ * move to another one. A job added since the dialog opened refuses the delete
+ * rather than being left without one.
+ */
+export type ResumeDeleteResult =
+  | { ok: true }
+  | { ok: false; code: "RESUME_IN_USE"; jobCount: number }
+  | { ok: false; code: "MOVE_TARGET_GONE"; error: string };
+
+/**
+ * Removes a resume from the user's list, along with its photo. `moveJobsTo`
+ * is the resume its jobs use from now on.
+ */
+export async function deleteResume(
+  id: string,
+  options?: { moveJobsTo?: string },
+): Promise<ResumeDeleteResult> {
+  const userId = await getUserId();
+  const moveJobsTo = typeof options?.moveJobsTo === "string" ? options.moveJobsTo : "";
+
+  const outcome = await prisma.$transaction(
+    async (tx) => {
+      const resume = await tx.resume.findUnique({
+        where: { id, userId, isDeleted: false },
+        select: { photoUrl: true },
+      });
+      if (!resume) throw new AppError("Resume not found", { status: 404 });
+
+      if (moveJobsTo) {
+        const target =
+          moveJobsTo !== id &&
+          (await tx.resume.findUnique({
+            where: { id: moveJobsTo, userId, isDeleted: false },
+            select: { id: true },
+          }));
+        if (!target) {
+          return {
+            ok: false,
+            code: "MOVE_TARGET_GONE",
+            error: "The resume you chose for its jobs isn't available any more. Choose another one.",
+          } as const;
+        }
+        await tx.jobApplication.updateMany({
+          where: { userId, resumeId: id },
+          data: { resumeId: moveJobsTo },
+        });
+      } else {
+        const jobCount = await tx.jobApplication.count({ where: { userId, resumeId: id } });
+        if (jobCount > 0) return { ok: false, code: "RESUME_IN_USE", jobCount } as const;
+      }
+
+      // Saves stop once a resume is deleted, so this is its last photo.
+      await tx.resume.update({
+        where: { id, userId },
+        data: { isDeleted: true, photoUrl: null },
+      });
+      return { ok: true, photoUrl: resume.photoUrl } as const;
+    },
+    { maxWait: 5_000, timeout: 15_000 },
+  );
+
+  if (!outcome.ok) return outcome;
+  await releasePhoto(outcome.photoUrl);
+  return { ok: true };
 }
 
 export async function cloneResume(id: string): Promise<ResumeCreationResult> {

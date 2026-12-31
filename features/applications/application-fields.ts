@@ -96,6 +96,9 @@ export function isCalendarDate(value: string): boolean {
   );
 }
 
+/** A job without a resume, refused in the form and on the server. */
+export const NEEDS_RESUME = "Choose the resume for this job.";
+
 export const applicationSchema = z.object({
   company: z
     .string()
@@ -121,8 +124,8 @@ export const applicationSchema = z.object({
     .string()
     .max(MAX_NOTES_LENGTH, `Keep notes under ${count(MAX_NOTES_LENGTH)} characters.`)
     .optional(),
-  /** Undefined keeps the linked resume, null unlinks it. */
-  resumeId: z.string().min(1).max(64).nullable().optional(),
+  /** A job always has a resume: the app asks for one, and so does the server. */
+  resumeId: z.string(NEEDS_RESUME).min(1, NEEDS_RESUME).max(64),
 });
 
 /** What the add/edit form sends. */
@@ -137,8 +140,7 @@ export type ApplicationData = {
   status: ApplicationStatus;
   deadline: Date | null;
   notes: string;
-  /** Undefined: leave the link as it is. */
-  resumeId: string | null | undefined;
+  resumeId: string;
 };
 
 /** Server: the stored form of what the user entered, or an InputError saying what to fix. */
