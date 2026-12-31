@@ -8,7 +8,8 @@ import Link from "next/link";
 import { getBillingData } from "./actions";
 import { CancelSubscriptionButton } from "./cancel-button";
 import { TrialButton } from "@/components/trial-button";
-import { DATE_TIME_ZONE, TRIAL_DAYS } from "@/lib/plans";
+import { PassButton } from "@/components/pass-button";
+import { DATE_TIME_ZONE, PASS, TRIAL_DAYS } from "@/lib/plans";
 
 export const metadata = {
   title: "Billing",
@@ -164,19 +165,24 @@ export default async function BillingPage() {
                       Nothing renews, so there&apos;s nothing to cancel.
                     </p>
                   </div>
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="space-y-1">
-                      <p className="text-sm text-muted-foreground">
-                        To keep Pro after that, subscribe for $9 a month or $79 a
-                        year. It starts when you pay.
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Paid in naira at checkout.
-                      </p>
+                  <div className="space-y-3">
+                    <p className="max-w-prose text-sm text-muted-foreground">
+                      Still job hunting? A {PASS.days}-day pass is {PASS.price}, paid
+                      once, and its days start after {fmt(status.endsAt)}. Or
+                      subscribe for $9 a month or $79 a year, which starts when you
+                      pay.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <PassButton
+                        label={`Add ${PASS.days} days, ${PASS.price}`}
+                      />
+                      <Button asChild variant="outline">
+                        <Link href="/#pricing">See Pro plans</Link>
+                      </Button>
                     </div>
-                    <Button asChild variant="outline" className="shrink-0">
-                      <Link href="/#pricing">See Pro plans</Link>
-                    </Button>
+                    <p className="text-xs text-muted-foreground">
+                      Paid in naira at checkout.
+                    </p>
                   </div>
                 </>
               ) : (
@@ -207,6 +213,16 @@ export default async function BillingPage() {
                       </Button>
                     </>
                   )}
+                  <div className="space-y-2 border-t pt-4">
+                    <p className="max-w-prose text-sm text-muted-foreground">
+                      <span className="font-medium text-foreground">
+                        Job hunting for a month?
+                      </span>{" "}
+                      A {PASS.days}-day pass gives you Pro for {PASS.price}, paid
+                      once. No renewal, nothing to cancel.
+                    </p>
+                    <PassButton label={`Buy a ${PASS.days}-day pass`} />
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     Prices in US dollars, paid in naira at checkout.
                   </p>

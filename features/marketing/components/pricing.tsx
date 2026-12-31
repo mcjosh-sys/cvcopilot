@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { TRIAL_DAYS } from "@/lib/plans";
+import { PASS, TRIAL_DAYS } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
 import Link from "next/link";
@@ -145,6 +145,15 @@ export function PricingSection({ id }: { id?: string }) {
                       try Pro free for {TRIAL_DAYS} days
                     </Link>
                     , no card needed.
+                    <br />
+                    Job hunting for a month?{" "}
+                    <Link
+                      href="/billing"
+                      className="rounded-sm font-semibold text-chalk underline underline-offset-4"
+                    >
+                      A {PASS.days}-day pass is {PASS.price}
+                    </Link>
+                    , paid once.
                   </p>
                 </div>
               }

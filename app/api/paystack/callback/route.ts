@@ -25,17 +25,18 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const activated = await activateFromReference(reference);
+  const { ok, kind } = await activateFromReference(reference);
+  const pass = kind === "pass" ? "&kind=pass" : "";
 
-  if (activated) {
+  if (ok) {
     // Plan is now live — redirect to dashboard with a success flash
     return NextResponse.redirect(
-      new URL("/dashboard?payment=success", req.url),
+      new URL(`/dashboard?payment=success${pass}`, req.url),
     );
   }
 
   // Transaction exists but wasn't successful (abandoned, failed, etc.)
   return NextResponse.redirect(
-    new URL("/dashboard?payment=failed&reason=not_successful", req.url),
+    new URL(`/dashboard?payment=failed&reason=not_successful${pass}`, req.url),
   );
 }

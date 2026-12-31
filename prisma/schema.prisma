@@ -325,6 +325,23 @@ model Subscription {
   @@map("user_subscriptions")
 }
 
+/// A paid job hunt pass. The unique reference is what stops a replayed
+/// callback or webhook adding the days twice.
+model PassPayment {
+  id        String    @id @default(cuid())
+  userId    String
+  /// Paystack's transaction reference.
+  reference String    @unique
+  /// In the currency's minor unit (kobo).
+  amount    Int
+  currency  String
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("pass_payments")
+}
+
 model Team {
   id      String @id @default(cuid())
   name    String

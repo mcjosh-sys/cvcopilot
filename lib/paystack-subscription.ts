@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/db";
 import { PaystackTransaction, verifyTransaction } from "@/lib/paystack";
+import { applyPassPayment } from "@/lib/paystack-pass";
 import {
+  isPassMetadata,
   metadataUserId,
   paidPlanFor,
   periodEnd,
@@ -102,24 +104,45 @@ export async function applyPayment({
   return "applied";
 }
 
-export async function activateFromReference(reference: string): Promise<boolean> {
+export type Activation = { ok: boolean; kind: "subscription" | "pass" };
+
+/**
+ * Applies the payment behind a callback reference, verified with Paystack: a
+ * job hunt pass, or a subscription payment.
+ */
+export async function activateFromReference(reference: string): Promise<Activation> {
   let tx: PaystackTransaction;
   try {
     tx = await verifyTransaction(reference);
   } catch (err) {
     console.error("[activateFromReference] Verification failed:", err);
-    return false;
+    return { ok: false, kind: "subscription" };
   }
+
+  // A pass has no plan, so applyPayment would ignore it: decide by kind first.
+  const kind = isPassMetadata(tx.metadata) ? "pass" : "subscription";
 
   if (tx.status !== "success") {
     console.warn("[activateFromReference] Transaction not successful:", tx.status);
-    return false;
+    return { ok: false, kind };
   }
 
   const userId = metadataUserId(tx.metadata);
   if (!userId) {
     console.error("[activateFromReference] No userId in transaction metadata");
-    return false;
+    return { ok: false, kind };
+  }
+
+  if (kind === "pass") {
+    const result = await applyPassPayment({
+      reference: tx.reference,
+      userId,
+      amount: tx.amount,
+      currency: tx.currency,
+      planCode: planCodeOf(tx),
+      paidAt: tx.paid_at,
+    });
+    return { ok: result !== "ignored", kind };
   }
 
   const result = await applyPayment({
@@ -128,5 +151,5 @@ export async function activateFromReference(reference: string): Promise<boolean>
     planCode: planCodeOf(tx),
     paidAt: tx.paid_at,
   });
-  return result !== "ignored";
+  return { ok: result !== "ignored", kind };
 }
