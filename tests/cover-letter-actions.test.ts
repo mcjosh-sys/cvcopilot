@@ -20,8 +20,18 @@ let clock = Date.parse("2026-12-28T10:00:00.000Z");
 
 const tick = () => new Date((clock += 1000));
 const matches = (row: Row, where: Row) => Object.entries(where).every(([key, value]) => row[key] === value);
-const pick = (row: Row, select?: Select) =>
-  select ? Object.fromEntries(Object.keys(select).map((key) => [key, row[key]])) : { ...row };
+/** The fields a select asks for, following nested selects into lists and joined rows. */
+function pick(row: Row, select?: Select): Row {
+  if (!select) return { ...row };
+  return Object.fromEntries(
+    Object.entries(select).map(([key, value]) => {
+      const nested = value && typeof value === "object" ? (value as { select?: Select }).select : undefined;
+      const field = row[key];
+      if (!nested) return [key, field];
+      return [key, Array.isArray(field) ? field.map((item) => pick(item as Row, nested)) : field && pick(field as Row, nested)];
+    }),
+  );
+}
 
 const LETTER_COLUMNS = new Set(COLUMNS.CoverLetter.map((c) => c.name));
 const JOB_COLUMNS = new Set(COLUMNS.JobApplication.map((c) => c.name));
@@ -70,14 +80,35 @@ const resume = {
       const row = resumes.find((r) => matches(r, where));
       return row ? pick(row, select) : null;
     }),
+  findFirst: ({ where, select }: { where: Row; select?: Select }) =>
+    lazy(() => {
+      const row = resumes.find((r) => matches(r, where));
+      return row ? pick(row, select) : null;
+    }),
+  // Only the letter page's list: newest edit first.
+  findMany: ({ where, select }: { where: Row; select?: Select }) =>
+    lazy(() =>
+      resumes
+        .filter((r) => matches(r, where))
+        .sort(
+          (a, b) =>
+            (b.updatedAt as Date).getTime() - (a.updatedAt as Date).getTime() ||
+            String(a.id).localeCompare(String(b.id)),
+        )
+        .map((row) => pick(row, select)),
+    ),
 };
 
-/** A job as a select asks for it, with its letter joined in when asked. */
+/** A job as a select asks for it, with its letter and resume joined in when asked. */
 function jobOut(row: Row, select?: Select): Row {
   const out = pick(row, select);
   if (select?.coverLetter) {
     const letter = letters.find((l) => l.jobApplicationId === row.id);
     out.coverLetter = letter ? pick(letter, (select.coverLetter as { select: Select }).select) : null;
+  }
+  if (select?.resume) {
+    const linked = resumes.find((r) => r.id === row.resumeId);
+    out.resume = linked ? pick(linked, (select.resume as { select: Select }).select) : null;
   }
   return out;
 }
@@ -151,9 +182,10 @@ mock.module("@/features/ai/providers/factory", () => ({
   }),
 }));
 
-const { getCoverLetterView, startCoverLetter, saveCoverLetter, writeCoverLetterDraft } = await import(
+const { getCoverLetter, setLetterResume, startCoverLetter, saveCoverLetter, writeCoverLetterDraft } = await import(
   "@/features/cover-letter/actions/cover-letter.actions"
 );
+const { parseResumeToTemplateResume } = await import("@/features/editor/helpers/resume-helpers");
 const { RATE_LIMITS } = await import("@/lib/rate-limit");
 
 const used = () => tables.usageRecord.find((r) => r.feature === "COVER_LETTER")?.count ?? 0;
@@ -166,13 +198,19 @@ function storedResume(extra: Row = {}): Row {
     isDeleted: false,
     title: "Frontend CV",
     template: "aurora",
+    colorHex: "#1d4ed8",
     firstName: "Ada",
     lastName: "Okafor",
     email: "ada@example.com",
+    phone: null,
+    city: "Lagos",
+    country: "Nigeria",
     jobTitle: ["Frontend Engineer"],
     summary: "<p>Frontend engineer building payment dashboards at Paystack.</p>",
     jobDescription: "The resume's own job description",
+    updatedAt: new Date("2026-12-20T10:00:00Z"),
     ...Object.fromEntries(CHILD_LISTS.map((list) => [list, []])),
+    links: [{ id: "link_1", resumeId: "resume_1", name: "GitHub", url: "github.com/ada" }],
     ...extra,
   };
 }
@@ -215,75 +253,101 @@ beforeEach(() => {
   resetTables();
 });
 
-describe("getCoverLetterView", () => {
-  test("a resume no job uses has no jobs and no letter", async () => {
-    applications = [];
-    expect(await getCoverLetterView("resume_1")).toEqual({ jobs: [], letter: null });
-  });
+/** Resume_1's look, as the letter page gets it: the header only. */
+const LOOK = {
+  id: "resume_1",
+  title: "Frontend CV",
+  template: "aurora",
+  colorHex: "#1d4ed8",
+  header: {
+    firstName: "Ada",
+    lastName: "Okafor",
+    jobTitle: ["Frontend Engineer"],
+    email: "ada@example.com",
+    phone: "",
+    city: "Lagos",
+    country: "Nigeria",
+    links: [{ name: "GitHub", url: "github.com/ada" }],
+  },
+};
 
-  test("lists the jobs using the resume, newest first, and says which have a letter", async () => {
-    applications = [
-      job("job_old", { company: "Paystack", role: "Engineer" }),
-      job("job_other_resume", { resumeId: "resume_2" }),
-      job("job_other_user", { userId: "user_2" }),
-      job("job_new", { company: "Kuda", role: "Lead" }),
-    ];
-    letters = [
-      { jobApplicationId: "job_old", userId: "user_1", recipient: "", body: "Written.", updatedAt: tick() },
-      { jobApplicationId: "job_new", userId: "user_1", recipient: "Ms Bello", body: "  ", updatedAt: tick() },
-    ];
-    const { jobs } = await getCoverLetterView("resume_1");
-    expect(jobs).toEqual([
-      { id: "job_new", company: "Kuda", role: "Lead", hasLetter: false },
-      { id: "job_old", company: "Paystack", role: "Engineer", hasLetter: true },
-    ]);
-  });
-
-  test("shows the job asked for: an empty letter when it has none, with the job's description", async () => {
+describe("getCoverLetter", () => {
+  test("a job with no letter: an empty one, the job's description, and the resume's look", async () => {
     applications = [job("job_1", { company: "Paystack", role: "Engineer", jobDescription: "The job's description" })];
-    expect((await getCoverLetterView("resume_1", "job_1")).letter).toEqual({
+    expect(await getCoverLetter("job_1")).toEqual({
       jobId: "job_1",
       company: "Paystack",
       role: "Engineer",
       recipient: "",
       body: "",
-      updatedAt: null,
       jobDescription: "The job's description",
+      resume: LOOK,
+      resumes: [{ id: "resume_1", title: "Frontend CV" }],
     });
   });
 
-  test("a saved letter comes back with the job's company and role, and the resume's description when the job has none", async () => {
-    const updatedAt = tick();
-    letters = [{ jobApplicationId: "job_1", userId: "user_1", recipient: "Ms Bello", body: "Hello.", updatedAt }];
-    expect((await getCoverLetterView("resume_1", "job_1")).letter).toEqual({
-      jobId: "job_1",
-      company: "Flutterwave",
-      role: "Senior Frontend Engineer",
-      recipient: "Ms Bello",
-      body: "Hello.",
-      updatedAt,
-      jobDescription: "The resume's own job description",
-    });
+  test("a saved letter, with the resume's description when the job has none", async () => {
+    letters = [{ jobApplicationId: "job_1", userId: "user_1", recipient: "Ms Bello", body: "Hello.", updatedAt: tick() }];
+    const details = await getCoverLetter("job_1");
+    expect(details).toMatchObject({ recipient: "Ms Bello", body: "Hello.", jobDescription: "The resume's own job description" });
   });
 
-  test("without a job asked for, or one that doesn't use this resume, it shows the newest job with a letter", async () => {
-    applications = [job("job_written"), job("job_newest"), job("job_elsewhere", { resumeId: "resume_2" })];
-    letters = [{ jobApplicationId: "job_written", userId: "user_1", recipient: "", body: "Written.", updatedAt: tick() }];
-    expect((await getCoverLetterView("resume_1")).letter?.jobId).toBe("job_written");
-    expect((await getCoverLetterView("resume_1", "job_elsewhere")).letter?.jobId).toBe("job_written");
-    expect((await getCoverLetterView("resume_1", "job_newest")).letter?.jobId).toBe("job_newest");
+  test("the header is the one the PDF prints", async () => {
+    const { firstName, lastName, jobTitle, email, phone, city, country, links } = parseResumeToTemplateResume(
+      resumes[0] as never,
+    );
+    expect((await getCoverLetter("job_1")).resume?.header).toEqual({ firstName, lastName, jobTitle, email, phone, city, country, links });
   });
 
-  test("with no letter written yet, it shows the newest job", async () => {
-    applications = [job("job_a"), job("job_b")];
-    expect((await getCoverLetterView("resume_1")).letter?.jobId).toBe("job_b");
+  test("lists the user's live resumes, most recently edited first", async () => {
+    resumes = [
+      storedResume(),
+      storedResume({ id: "resume_new", title: "", updatedAt: new Date("2026-12-27T10:00:00Z") }),
+      storedResume({ id: "resume_deleted", isDeleted: true, updatedAt: new Date("2026-12-28T10:00:00Z") }),
+      storedResume({ id: "resume_theirs", userId: "user_2", updatedAt: new Date("2026-12-28T10:00:00Z") }),
+    ];
+    expect((await getCoverLetter("job_1")).resumes).toEqual([
+      { id: "resume_new", title: "Untitled resume" },
+      { id: "resume_1", title: "Frontend CV" },
+    ]);
   });
 
-  test("another user's resume, or a deleted one, is not found", async () => {
-    resumes = [storedResume({ userId: "user_2" })];
-    await expect(getCoverLetterView("resume_1")).rejects.toThrow("Resume not found");
+  test("a job whose resume was deleted, or that has none, has no look", async () => {
     resumes = [storedResume({ isDeleted: true })];
-    await expect(getCoverLetterView("resume_1")).rejects.toThrow("Resume not found");
+    expect((await getCoverLetter("job_1")).resume).toBeNull();
+    applications = [job("job_1", { resumeId: null })];
+    expect((await getCoverLetter("job_1")).resume).toBeNull();
+  });
+
+  test("another user's job, or a missing one, is not found", async () => {
+    applications = [job("job_1", { userId: "user_2" })];
+    await expect(getCoverLetter("job_1")).rejects.toThrow("Job not found");
+    await expect(getCoverLetter("job_missing")).rejects.toThrow("Job not found");
+  });
+});
+
+describe("setLetterResume", () => {
+  test("sets the job's resume and returns its look", async () => {
+    resumes = [storedResume({ id: "resume_old" }), storedResume()];
+    applications = [job("job_1", { resumeId: "resume_old" })];
+    expect(await setLetterResume("job_1", "resume_1")).toEqual({ ok: true, data: LOOK });
+    expect(applications[0].resumeId).toBe("resume_1");
+  });
+
+  test("a deleted resume or someone else's is refused, and the job keeps its own", async () => {
+    resumes = [storedResume(), storedResume({ id: "resume_deleted", isDeleted: true }), storedResume({ id: "resume_theirs", userId: "user_2" })];
+    for (const id of ["resume_deleted", "resume_theirs"]) {
+      expect(await setLetterResume("job_1", id)).toEqual({
+        ok: false,
+        error: "That resume isn't available any more. Choose another one.",
+      });
+    }
+    expect(applications[0].resumeId).toBe("resume_1");
+  });
+
+  test("someone else's job is not found", async () => {
+    applications = [job("job_1", { userId: "user_2" })];
+    await expect(setLetterResume("job_1", "resume_1")).rejects.toThrow("Job not found");
   });
 });
 

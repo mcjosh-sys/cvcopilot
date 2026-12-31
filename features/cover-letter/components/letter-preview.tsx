@@ -1,9 +1,9 @@
 "use client";
 
-import type { TemplateResume } from "@/features/editor/components/templates/shared";
 import type { ResumeTemplate } from "@/features/editor/resource/templates";
 import { useDimensions } from "@/hooks/use-dimensions";
 import { useToday } from "@/hooks/use-today";
+import type { LetterHeader } from "../letter-resume";
 import { LetterDocument, letterDate, type LetterContent } from "./letter-document";
 
 /** The letter on an A4 page, scaled to the width it has, like the resume preview. */
@@ -15,7 +15,7 @@ export function LetterPreview({
 }: {
   template: ResumeTemplate;
   colorHex: string;
-  header: TemplateResume;
+  header: LetterHeader;
   letter: LetterContent;
 }) {
   const { targetRef, dimensions } = useDimensions();

@@ -52,6 +52,7 @@ const card = (id: string, extra: Partial<ApplicationCard> = {}): ApplicationCard
   updatedAt: new Date("2026-12-01T10:00:00Z"),
   hasJobDescription: true,
   match: { percent: 64, matched: 7, total: 11 },
+  hasLetter: false,
   ...extra,
 });
 
@@ -60,6 +61,7 @@ function withoutCardFields(c: ApplicationCard): Omit<ApplicationDetails, "jobDes
   const rest: Partial<ApplicationCard> = { ...c };
   delete rest.hasJobDescription;
   delete rest.match;
+  delete rest.hasLetter;
   return rest as Omit<ApplicationDetails, "jobDescription">;
 }
 
@@ -114,6 +116,12 @@ describe("board", () => {
 
     test("the card carries no job description", () => {
       expect(toCard(details(), previous)).not.toHaveProperty("jobDescription");
+    });
+
+    test("an edit keeps whether the job has a letter; a new job has none", () => {
+      expect(toCard(details(), card("a", { hasLetter: true })).hasLetter).toBe(true);
+      expect(toCard(details(), previous).hasLetter).toBe(false);
+      expect(toCard(details(), undefined).hasLetter).toBe(false);
     });
   });
 });

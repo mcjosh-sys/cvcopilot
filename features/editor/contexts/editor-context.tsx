@@ -8,7 +8,7 @@ import { MobileEditorMode } from "../components/editor-bottom-nav";
 import { AddStepInput, Step } from "../types/editor-resume.type";
 
 /** The desktop workspace's views. */
-export type DesktopWorkspaceTab = "edit" | "preview" | "letter";
+export type DesktopWorkspaceTab = "edit" | "preview";
 
 export type EditorContext = {
   currentResumeId?: string | null;

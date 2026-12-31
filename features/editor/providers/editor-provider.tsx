@@ -1,6 +1,5 @@
 "use client";
 
-import { pickJob } from "@/features/cover-letter/picked-job";
 import { useAppSearchParams } from "@/hooks/use-app-search-params";
 import { useSearchParams } from "next/navigation";
 import { useResume } from "@/hooks/use-resume";
@@ -26,24 +25,13 @@ function isApplePlatform() {
 export default function EditorProvider({ children }: BaseProps) {
   // `?tailor=1` comes from "Make a resume for this job": the copy opens with
   // the Tailor dialog ready, and on phones in the copilot that holds it.
-  // `?view=letter&job=` comes from the board's "Cover letter": it opens that
-  // view on that job's letter. Both are read here, on the first render: the
-  // letter view mounts only once the resume loads, after the effect below has
-  // dropped them from the address.
   const searchParams = useSearchParams();
   const [tailorOpen, setTailorOpen] = useState(() => searchParams.get("tailor") === "1");
-  const [opensLetter] = useState(() => {
-    const opens = !tailorOpen && searchParams.get("view") === "letter";
-    const resumeId = searchParams.get("id");
-    const job = searchParams.get("job");
-    if (opens && resumeId && job) pickJob(resumeId, job);
-    return opens;
-  });
   const [activeMobileMode, setActiveMobileMode] = useState<MobileEditorMode>(() =>
-    tailorOpen ? "copilot" : opensLetter ? "letter" : "edit",
+    tailorOpen ? "copilot" : "edit",
   );
   const [activeDesktopWorkspaceTab, setActiveDesktopWorkspaceTab] =
-    useState<DesktopWorkspaceTab>(() => (opensLetter ? "letter" : "edit"));
+    useState<DesktopWorkspaceTab>("edit");
   const {
     watchValues: { id: resumeId },
     setValues,
@@ -69,14 +57,11 @@ export default function EditorProvider({ children }: BaseProps) {
     getUserPlanDetails().then((res) => setUsageDetails({ ...res, isLoaded: true }));
   }, []);
 
-  // Read once: drop them from the address, so a reload doesn't open Tailor
-  // again, or the board's letter after the user has picked another.
+  // Read once: drop it from the address, so a reload doesn't open Tailor again.
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (!["tailor", "view", "job"].some((key) => url.searchParams.has(key))) return;
+    if (!url.searchParams.has("tailor")) return;
     url.searchParams.delete("tailor");
-    url.searchParams.delete("view");
-    url.searchParams.delete("job");
     window.history.replaceState(window.history.state, "", url.pathname + url.search);
   }, []);
 
@@ -205,8 +190,8 @@ export default function EditorProvider({ children }: BaseProps) {
 
   const setCurrentStep = (stepId: string) => {
     stepper.setCurrent(stepId);
-    // Picking a section goes back to editing it, from the preview or the letter.
-    if (activeMobileMode === "preview" || activeMobileMode === "letter") {
+    // Picking a section goes back to editing it, from the preview.
+    if (activeMobileMode === "preview") {
       setActiveMobileMode("edit");
     }
     if (activeDesktopWorkspaceTab !== "edit") {

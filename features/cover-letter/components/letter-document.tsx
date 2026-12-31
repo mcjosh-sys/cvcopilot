@@ -1,8 +1,9 @@
 import { TemplateAccentStyle } from "@/features/editor/components/resume-template-renderer";
-import { ContactLine, type TemplateResume } from "@/features/editor/components/templates/shared";
+import { ContactLine } from "@/features/editor/components/templates/shared";
 import type { ResumeTemplate } from "@/features/editor/resource/templates";
 import { cn } from "@/lib/utils";
 import { greeting, letterParagraphs, signOff } from "../letter-fields";
+import type { LetterHeader } from "../letter-resume";
 
 export type LetterContent = {
   company: string;
@@ -32,8 +33,8 @@ export function LetterDocument({
 }: {
   template: ResumeTemplate;
   colorHex: string;
-  /** The resume, for the name and contact details. */
-  header: TemplateResume;
+  /** The resume's name, job titles and contact details. */
+  header: LetterHeader;
   letter: LetterContent;
   date: string;
   /** Shown in place of an empty body, in the editor's preview. */
