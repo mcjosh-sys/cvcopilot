@@ -48,6 +48,8 @@ export type ApplicationCard = Omit<ApplicationDetails, "jobDescription"> & {
   hasJobDescription: boolean;
   /** How well the linked resume matches the job. Only open applications are scored. */
   match: ApplicationMatch | null;
+  /** Whether a cover letter has been written for it: a saved letter with words in it. */
+  hasLetter: boolean;
 };
 
 /** The job a resume was made for, as the editor header names it. */
@@ -164,10 +166,18 @@ export async function getApplications(): Promise<ApplicationCard[]> {
       (row) => OPEN_STATUSES.includes(row.status) && linkedResume(row) && row.jobDescription.trim(),
     ),
   );
-  const resumes = await loadResumes(
-    userId,
-    [...toScore].map((row) => row.resumeId as string),
-  );
+  const [resumes, letters] = await Promise.all([
+    loadResumes(
+      userId,
+      [...toScore].map((row) => row.resumeId as string),
+    ),
+    // Saved bodies are tidied, so a cleared letter is stored as "".
+    prisma.coverLetter.findMany({
+      where: { userId, jobApplicationId: { in: rows.map((row) => row.id) }, body: { not: "" } },
+      select: { jobApplicationId: true },
+    }),
+  ]);
+  const written = new Set(letters.map((letter) => letter.jobApplicationId));
   return rows.map((row) => {
     const { jobDescription, ...details } = toDetails(row);
     const resume = toScore.has(row) ? resumes.get(row.resumeId as string) : undefined;
@@ -175,6 +185,7 @@ export async function getApplications(): Promise<ApplicationCard[]> {
       ...details,
       hasJobDescription: jobDescription.trim() !== "",
       match: resume ? applicationMatch(resume, jobDescription) : null,
+      hasLetter: written.has(row.id),
     };
   });
 }

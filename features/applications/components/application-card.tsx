@@ -9,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { coverLetterHref } from "@/features/cover-letter/letter-links";
 import { useFromNow } from "@/hooks/use-from-now";
 import { cn } from "@/lib/utils";
 import {
@@ -132,14 +133,12 @@ export function ApplicationCard({
                 </Link>
               </DropdownMenuItem>
             )}
-            {card.resume && (
-              <DropdownMenuItem asChild>
-                <Link href={`/editor?id=${card.resume.id}&view=letter&job=${card.id}`}>
-                  <Mail aria-hidden="true" />
-                  Cover letter
-                </Link>
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuItem asChild>
+              <Link href={coverLetterHref(card.id)}>
+                <Mail aria-hidden="true" />
+                {card.hasLetter ? "Cover letter" : "Write cover letter"}
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href={`/applications/${card.id}/interview`}>
                 <MessagesSquare aria-hidden="true" />

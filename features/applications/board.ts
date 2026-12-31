@@ -51,5 +51,7 @@ export function toCard(details: ApplicationDetails, previous?: ApplicationCard):
     ...rest,
     hasJobDescription,
     match: open && hasJobDescription && sameResume ? (previous?.match ?? null) : null,
+    // The form doesn't touch the letter; a new job has none.
+    hasLetter: previous?.hasLetter ?? false,
   };
 }

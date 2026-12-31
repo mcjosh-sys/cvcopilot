@@ -6,7 +6,6 @@ import { resumeHasMaterial } from "@/features/ai/resume-material";
 import { shownAIResume } from "@/features/ai/shown-resume";
 import { getMultiProvider } from "@/features/ai/providers/factory";
 import type { RawResume } from "@/features/resume/actions/resume.actions";
-import { BOARD_LIMIT } from "@/features/applications/application-fields";
 import { RESUME_LISTS } from "@/features/resume/helpers/resume-lists";
 import { returnLimits } from "@/lib/action-result";
 import { prisma } from "@/lib/db";
@@ -24,35 +23,26 @@ import {
   type LetterInput,
   type LetterJobInput,
 } from "../letter-fields";
+import { LETTER_RESUME_SELECT, toLetterResume, type LetterResume } from "../letter-resume";
 
-/** A job using the resume, for the letter view's "Letter for" picker. */
-export type LetterJob = {
-  id: string;
-  company: string;
-  role: string;
-  /** Whether a letter has been written for it. */
-  hasLetter: boolean;
-};
+/** A resume the user can pick for a job. */
+export type ResumeChoice = { id: string; title: string };
 
-/** A job's letter as the editor shows it, with what the AI box starts from. */
+/** A job's cover letter page: the job, its letter and the resume it takes its look from. */
 export type CoverLetterDetails = {
   jobId: string;
   /** The job's company and role: saving the letter saves them on the job. */
   company: string;
   role: string;
+  /** Empty until the first save. */
   recipient: string;
   body: string;
-  /** When it was last saved; null when the job has no letter yet. */
-  updatedAt: Date | null;
-  /** The job's description, else the resume's own. */
+  /** What the AI box starts from: the job's description, else the resume's own. */
   jobDescription: string;
-};
-
-/** The letter view for one resume: its jobs, newest first, and the letter shown. */
-export type CoverLetterView = {
-  jobs: LetterJob[];
-  /** Null when no job uses the resume yet. */
-  letter: CoverLetterDetails | null;
+  /** The job's resume. Null when it has none, or it was deleted. */
+  resume: LetterResume | null;
+  /** The user's resumes, most recently edited first, to change or choose the job's. */
+  resumes: ResumeChoice[];
 };
 
 function checkId(id: unknown, what: "resume" | "job"): string {
@@ -61,8 +51,8 @@ function checkId(id: unknown, what: "resume" | "job"): string {
 }
 
 /**
- * The resume, after checking the user owns it and it isn't deleted. The
- * letter view and a new letter start here.
+ * The resume, after checking the user owns it and it isn't deleted. A new
+ * letter starts here.
  */
 async function ownedResume(userId: string, resumeId: string) {
   const resume = await prisma.resume.findUnique({
@@ -84,42 +74,64 @@ async function ownedJob(userId: string, jobId: string) {
 }
 
 /**
- * The letter view for a resume: the jobs using it, newest first, and one
- * job's letter. That's `jobId` when it uses this resume, else the newest
- * job with a letter, else the newest job. A job without a letter gets an
- * empty one; nothing is stored until the first save.
+ * A job's cover letter page. A job without a letter gets an empty one;
+ * nothing is stored until the first save. Only the resume's header goes to
+ * the page, as that's all the letter prints.
  */
-export async function getCoverLetterView(resumeId: string, jobId?: string | null): Promise<CoverLetterView> {
+export async function getCoverLetter(jobId: string): Promise<CoverLetterDetails> {
   const userId = await getUserId();
-  const resume = await ownedResume(userId, resumeId);
-  const rows = await prisma.jobApplication.findMany({
-    where: { userId, resumeId: resume.id },
-    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-    take: BOARD_LIMIT,
+  const job = await prisma.jobApplication.findFirst({
+    where: { id: checkId(jobId, "job"), userId },
     select: {
       id: true,
       company: true,
       role: true,
       jobDescription: true,
-      coverLetter: { select: { recipient: true, body: true, updatedAt: true } },
+      resume: { select: { ...LETTER_RESUME_SELECT, userId: true, isDeleted: true, jobDescription: true } },
+      coverLetter: { select: { recipient: true, body: true } },
     },
   });
-  const written = (row: (typeof rows)[number]) => !!row.coverLetter?.body.trim();
-  const shown = rows.find((row) => row.id === jobId) ?? rows.find(written) ?? rows[0];
+  if (!job) throw new AppError("Job not found", { status: 404 });
+  // A deleted resume counts as none.
+  const resume = job.resume && job.resume.userId === userId && !job.resume.isDeleted ? job.resume : null;
+  const resumes = await prisma.resume.findMany({
+    where: { userId, isDeleted: false },
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+    select: { id: true, title: true },
+  });
   return {
-    jobs: rows.map((row) => ({ id: row.id, company: row.company, role: row.role, hasLetter: written(row) })),
-    letter: shown
-      ? {
-          jobId: shown.id,
-          company: shown.company,
-          role: shown.role,
-          recipient: shown.coverLetter?.recipient ?? "",
-          body: shown.coverLetter?.body ?? "",
-          updatedAt: shown.coverLetter?.updatedAt ?? null,
-          jobDescription: shown.jobDescription.trim() ? shown.jobDescription : (resume.jobDescription ?? ""),
-        }
-      : null,
+    jobId: job.id,
+    company: job.company,
+    role: job.role,
+    recipient: job.coverLetter?.recipient ?? "",
+    body: job.coverLetter?.body ?? "",
+    jobDescription: job.jobDescription.trim() ? job.jobDescription : (resume?.jobDescription ?? ""),
+    resume: resume ? toLetterResume(resume) : null,
+    resumes: resumes.map((row) => ({ id: row.id, title: row.title || "Untitled resume" })),
   };
+}
+
+/**
+ * Sets the job's resume from its letter page, and returns that resume's look
+ * for the preview. It's the job's one resume, the same field as on the
+ * board: the letter takes its look from it and the AI writes from it.
+ */
+export async function setLetterResume(jobId: string, resumeId: string) {
+  return returnLimits(async (): Promise<LetterResume> => {
+    const userId = await getUserId();
+    const job = await ownedJob(userId, jobId);
+    const resume = await prisma.resume.findFirst({
+      where: { id: checkId(resumeId, "resume"), userId, isDeleted: false },
+      select: LETTER_RESUME_SELECT,
+    });
+    if (!resume) throw new InputError("That resume isn't available any more. Choose another one.");
+    await prisma.jobApplication.update({
+      where: { id: job.id, userId },
+      data: { resumeId: resume.id },
+      select: { id: true },
+    });
+    return toLetterResume(resume);
+  });
 }
 
 /**

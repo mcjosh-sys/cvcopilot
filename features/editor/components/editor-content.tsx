@@ -1,6 +1,5 @@
 "use client";
 
-import { CoverLetterView } from "@/features/cover-letter/components/cover-letter-view";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { useEditorContext } from "../contexts/editor-context";
@@ -11,7 +10,6 @@ import { EditorWorkspace } from "./editor-workspace";
 const WORKSPACE_TABS = [
   { id: "edit", label: "Edit" },
   { id: "preview", label: "Preview" },
-  { id: "letter", label: "Cover letter" },
 ] as const;
 
 export function EditorContent() {
@@ -57,7 +55,6 @@ export function EditorContent() {
                 onTemplateChange={handleTemplateChange}
               />
             )}
-            {activeMobileMode === "letter" && <CoverLetterView />}
           </main>
 
           <EditorBottomNav
@@ -104,15 +101,11 @@ export function EditorContent() {
             {/* Scrollable content */}
             <div className="flex-1 min-h-0 overflow-y-auto">
               <div className="p-5">
-                {activeDesktopWorkspaceTab === "letter" ? (
-                  <CoverLetterView />
-                ) : (
-                  <EditorWorkspace
-                    mode={activeDesktopWorkspaceTab}
-                    selectedTemplate={selectedTemplate}
-                    onTemplateChange={handleTemplateChange}
-                  />
-                )}
+                <EditorWorkspace
+                  mode={activeDesktopWorkspaceTab}
+                  selectedTemplate={selectedTemplate}
+                  onTemplateChange={handleTemplateChange}
+                />
               </div>
             </div>
           </section>

@@ -10,6 +10,7 @@ let userId = "user_1";
 let applications: Row[] = [];
 let resumes: Row[] = [];
 let resumeLoads: string[][] = [];
+let letters: Row[] = [];
 let clock = Date.parse("2026-12-28T10:00:00.000Z");
 const tick = () => new Date((clock += 1000));
 
@@ -100,7 +101,20 @@ const resume = {
   },
 };
 
-mock.module("@/lib/db", () => ({ prisma: { ...fakeLimitModels, jobApplication, resume } }));
+const coverLetter = {
+  // Only the board's query: the user's letters with words in them, on these jobs.
+  findMany: async ({ where }: { where: { userId: string; jobApplicationId: { in: string[] }; body: { not: string } } }) =>
+    letters
+      .filter(
+        (letter) =>
+          letter.userId === where.userId &&
+          where.jobApplicationId.in.includes(letter.jobApplicationId as string) &&
+          letter.body !== where.body.not,
+      )
+      .map((letter) => ({ jobApplicationId: letter.jobApplicationId })),
+};
+
+mock.module("@/lib/db", () => ({ prisma: { ...fakeLimitModels, jobApplication, resume, coverLetter } }));
 mock.module("@/server/action", () => ({ getUserId: async () => userId }));
 
 const {
@@ -164,6 +178,7 @@ const ok = <T,>(result: { ok: true; data: T } | { ok: false; error: string }): T
 
 beforeEach(() => {
   resetTables();
+  letters = [];
   userId = "user_1";
   applications = [];
   resumes = [storedResume("resume_1"), storedResume("resume_other", { userId: "user_2" })];
@@ -432,6 +447,26 @@ describe("getApplications", () => {
     expect(board["Rejected"].resume).toEqual({ id: "resume_1", title: "Frontend CV" });
     // One read for the one resume both scored jobs use.
     expect(resumeLoads).toEqual([["resume_1"]]);
+  });
+
+  test("a card says whether its job has a written letter", async () => {
+    // Ids come from the count, so each job goes in before the next is made.
+    const add = (company: string) => {
+      const row = storeApplication({ userId: "user_1", company, role: "Engineer" });
+      applications.push(row);
+      return row;
+    };
+    const written = add("Written");
+    const cleared = add("Cleared");
+    add("None");
+    letters.push(
+      { userId: "user_1", jobApplicationId: written.id, body: "Dear team" },
+      { userId: "user_1", jobApplicationId: cleared.id, body: "" },
+      // Someone else's letter on a job id that isn't theirs changes nothing.
+      { userId: "user_2", jobApplicationId: cleared.id, body: "Not mine" },
+    );
+    const board = Object.fromEntries((await getApplications()).map((card) => [card.company, card.hasLetter]));
+    expect(board).toEqual({ Written: true, Cleared: false, None: false });
   });
 
   test("with nothing to score, no resume is read", async () => {

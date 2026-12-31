@@ -273,7 +273,11 @@ export function SkillGroups({
   );
 }
 
-export function ContactLine({ data }: { data: TemplateResume }) {
+export function ContactLine({
+  data,
+}: {
+  data: Pick<TemplateResume, "city" | "country" | "email" | "phone" | "links">;
+}) {
   const parts = [
     location(data.city, data.country),
     data.email,
