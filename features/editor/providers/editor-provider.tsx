@@ -60,12 +60,14 @@ export default function EditorProvider({ children }: BaseProps) {
   }, []);
 
   // Read once: drop them from the address, so a reload doesn't open Tailor
-  // again, or the letter after the user has moved on.
+  // again, or the letter (`view`, and `job`, which the letter view reads on
+  // its first render) after the user has moved on.
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has("tailor") && !url.searchParams.has("view")) return;
+    if (!["tailor", "view", "job"].some((key) => url.searchParams.has(key))) return;
     url.searchParams.delete("tailor");
     url.searchParams.delete("view");
+    url.searchParams.delete("job");
     window.history.replaceState(window.history.state, "", url.pathname + url.search);
   }, []);
 

@@ -75,6 +75,14 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
  */
 const aiBoxEdits = new Map<string, { jobDescription?: string; tone?: CoverLetterTone }>();
 
+/**
+ * The job whose letter is open, per resume, while the page is open. The view
+ * unmounts on every tab switch, and coming back should show the letter the
+ * user picked. The board's `?job=` seeds it on the first render; the editor
+ * then drops it from the address.
+ */
+const pickedJobs = new Map<string, string>();
+
 /** The picker's choice that opens the form for a letter to a new job. */
 const ANOTHER_JOB = "another-job";
 
@@ -89,7 +97,12 @@ export function CoverLetterView() {
   // The board's "Cover letter" names the job; a job that doesn't use this
   // resume is ignored by the server.
   const searchParams = useSearchParams();
-  const [jobId, setJobId] = useState<string | null>(() => searchParams.get("job"));
+  useState(() => {
+    const fromBoard = searchParams.get("job");
+    if (fromBoard && currentResumeId) pickedJobs.set(currentResumeId, fromBoard);
+  });
+  const [, setPicks] = useState(0);
+  const jobId = currentResumeId ? (pickedJobs.get(currentResumeId) ?? null) : null;
   const [loaded, setLoaded] = useState<{ resumeId: string; jobId: string | null; view: LetterViewData } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -154,7 +167,8 @@ export function CoverLetterView() {
 
   const opened = (id: string) => {
     setStartingAnother(false);
-    setJobId(id);
+    pickedJobs.set(currentResumeId, id);
+    setPicks((n) => n + 1);
   };
 
   if (!current.letter) {
