@@ -2,12 +2,16 @@
 
 import { prisma } from "@/lib/db";
 import { RESUME_LIMITS } from "@/lib/plans";
-import { getUsageSummary, getUserPlan } from "@/lib/subscription";
+import { getUsageSummary, planStatusOf, type PlanStatus } from "@/lib/subscription";
 import { getUserId } from "@/server/action";
 import { cancelSubscription, fetchSubscription } from "@/lib/paystack";
 
 export type BillingData = {
   plan: "FREE" | "PRO" | "TEAM";
+  /** Where Pro comes from, and when a trial or pass ends. */
+  status: PlanStatus;
+  /** On Free and never had the free trial. */
+  trialAvailable: boolean;
   resumeCount: number;
   resumeLimit: number;
   subscription: {
@@ -27,28 +31,38 @@ export type BillingData = {
 
 export async function getBillingData(): Promise<BillingData> {
   const userId = await getUserId();
-  const [plan, sub, resumes, usage] = await Promise.all([
-    getUserPlan(userId),
-    prisma.subscription.findUnique({
-      where: { userId },
-      select: {
-        paystackSubscriptionCode: true,
-        paystackPlanCode: true,
-        currentPeriodEnd: true,
-        cancelAtPeriodEnd: true,
-      },
-    }),
+  const row = await prisma.subscription.findUnique({
+    where: { userId },
+    select: {
+      plan: true,
+      accessEndsAt: true,
+      accessKind: true,
+      trialUsedAt: true,
+      paystackSubscriptionCode: true,
+      paystackPlanCode: true,
+      currentPeriodEnd: true,
+      cancelAtPeriodEnd: true,
+    },
+  });
+  // One read for the plan, so the page agrees with itself.
+  const status = planStatusOf(row);
+  const [resumes, usage] = await Promise.all([
     prisma.resume.count({ where: { userId, isDeleted: false } }),
-    getUsageSummary(userId),
+    getUsageSummary(userId, status.plan),
   ]);
 
-  const resumeLimit = RESUME_LIMITS[plan];
-
   return {
-    plan: plan as "FREE" | "PRO" | "TEAM",
+    plan: status.plan,
+    status,
+    trialAvailable: status.plan === "FREE" && !row?.trialUsedAt,
     resumeCount: resumes,
-    resumeLimit,
-    subscription: sub,
+    resumeLimit: RESUME_LIMITS[status.plan],
+    subscription: row && {
+      paystackSubscriptionCode: row.paystackSubscriptionCode,
+      paystackPlanCode: row.paystackPlanCode,
+      currentPeriodEnd: row.currentPeriodEnd,
+      cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+    },
     usage,
   };
 }

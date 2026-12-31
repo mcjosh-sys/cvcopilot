@@ -13,6 +13,12 @@ enum Plan {
   TEAM
 }
 
+/// Pro with no subscription, until a date.
+enum TimedAccess {
+  TRIAL
+  PASS
+}
+
 enum AIFeature {
   REWRITE
   TAILOR
@@ -300,6 +306,13 @@ model Subscription {
   paystackPlanCode         String?
   currentPeriodEnd         DateTime?
   cancelAtPeriodEnd        Boolean  @default(false)
+
+  // Pro until this date without a subscription: the free trial or a job hunt
+  // pass. A paid plan wins while it lasts; Paystack events never touch these.
+  accessEndsAt DateTime?
+  accessKind   TimedAccess?
+  // When the account's one free trial started.
+  trialUsedAt  DateTime?
 
   // Future-proof: Team tier
   teamId String?

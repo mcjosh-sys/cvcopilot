@@ -105,6 +105,13 @@ describe("webhook", () => {
     ]);
   });
 
+  test("subscription.disable ends the paid plan and leaves a trial or pass alone", async () => {
+    await webhook.POST(signed({ event: "subscription.disable", data: { subscription_code: "SUB_1" } }));
+    expect(updateManyCalls).toEqual([
+      { where: { paystackSubscriptionCode: "SUB_1" }, data: { plan: "FREE", cancelAtPeriodEnd: true } },
+    ]);
+  });
+
   test("subscription.create stores our plans and ignores others", async () => {
     const data = (code: string) => ({
       subscription_code: "SUB_2",

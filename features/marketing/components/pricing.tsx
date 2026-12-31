@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { TRIAL_DAYS } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
 import Link from "next/link";
@@ -75,7 +76,8 @@ export function PricingSection({ id }: { id?: string }) {
                 Start free. Pay when it fits.
               </h2>
               <p className="mt-4 max-w-md text-lg text-muted-foreground">
-                Prices in US dollars. Cancel Pro any time from Billing.
+                Prices in US dollars, paid in naira at checkout. Cancel Pro any
+                time from Billing.
               </p>
             </div>
 
@@ -124,15 +126,27 @@ export function PricingSection({ id }: { id?: string }) {
               features={PRO_FEATURES}
               highlighted
               cta={
-                <Button
-                  id="pricing-upgrade-pro"
-                  variant="tape"
-                  className="h-11 w-full text-base"
-                  onClick={handleUpgrade}
-                  disabled={loading}
-                >
-                  {loading ? "Opening checkout…" : "Upgrade to Pro"}
-                </Button>
+                <div className="space-y-3">
+                  <Button
+                    id="pricing-upgrade-pro"
+                    variant="tape"
+                    className="h-11 w-full text-base"
+                    onClick={handleUpgrade}
+                    disabled={loading}
+                  >
+                    {loading ? "Opening checkout…" : "Upgrade to Pro"}
+                  </Button>
+                  <p className="text-center text-sm text-chalk-muted">
+                    Or{" "}
+                    <Link
+                      href="/billing"
+                      className="rounded-sm font-semibold text-chalk underline underline-offset-4"
+                    >
+                      try Pro free for {TRIAL_DAYS} days
+                    </Link>
+                    , no card needed.
+                  </p>
+                </div>
               }
             />
           </div>

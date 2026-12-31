@@ -9,9 +9,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { TrialButton } from "@/components/trial-button";
+import { getTrialOffer } from "@/features/billing/trial.actions";
 import { Check } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type UpgradePromptProps = {
   open: boolean;
@@ -46,8 +47,19 @@ export function UpgradePrompt({
   usage,
   monthly = true,
 }: UpgradePromptProps) {
-  const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [trialAvailable, setTrialAvailable] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    getTrialOffer()
+      .then((offer) => !cancelled && setTrialAvailable(offer.available))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   const handleUpgrade = async (interval: "monthly" | "annual") => {
     setLoading(true);
@@ -122,8 +134,12 @@ export function UpgradePrompt({
         </div>
 
         <DialogFooter className="flex-col gap-2 sm:flex-col">
+          {trialAvailable && (
+            <TrialButton className="w-full" onStarted={() => onOpenChange(false)} />
+          )}
           <Button
             id="upgrade-pro-annual"
+            variant={trialAvailable ? "outline" : "default"}
             className="w-full"
             onClick={() => handleUpgrade("annual")}
             disabled={loading}
@@ -140,6 +156,9 @@ export function UpgradePrompt({
           >
             Upgrade monthly, $9
           </Button>
+          <p className="text-center text-xs text-muted-foreground">
+            Paid in naira at checkout.
+          </p>
           <Button
             type="button"
             variant="ghost"
