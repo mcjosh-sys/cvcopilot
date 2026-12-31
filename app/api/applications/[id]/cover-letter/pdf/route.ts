@@ -29,25 +29,43 @@ function printedDate(param: string | null): string {
   return letterDate();
 }
 
-/** The resume's cover letter as a PDF, in the resume's look. */
+/**
+ * A job's cover letter as a PDF, in the look of the resume linked to the job:
+ * its template, colour and header. The company and role are the job's.
+ */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
+    const userId = await getUserId();
 
-    // Shares the resume PDFs' limit: each one starts a browser.
-    await enforceRateLimit("pdf", await getUserId());
+    await enforceRateLimit("pdf", userId);
 
-    const resume = await getResume(id);
-    if (!resume) {
-      return NextResponse.json({ error: "Resume not found" }, { status: 404 });
+    const job = await prisma.jobApplication.findFirst({
+      where: { id, userId },
+      select: {
+        company: true,
+        role: true,
+        resumeId: true,
+        coverLetter: { select: { recipient: true, body: true } },
+      },
+    });
+    if (!job) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
-    const letter = await prisma.coverLetter.findUnique({ where: { resumeId: resume.id } });
-    if (!letter?.body.trim()) {
+    const resume = job.resumeId ? await getResume(job.resumeId) : null;
+    if (!resume) {
+      return NextResponse.json(
+        { error: "Link a resume to this job first. The letter uses its design and header." },
+        { status: 404 },
+      );
+    }
+    if (!job.coverLetter?.body.trim()) {
       return NextResponse.json(
         { error: "There's no letter to download yet. Write it first." },
         { status: 404 },
       );
     }
+    const letter = { company: job.company, role: job.role, ...job.coverLetter };
 
     const html = await printableHtml(
       createElement(
@@ -66,7 +84,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
     const headers = new Headers();
     headers.set("Content-Type", "application/pdf");
-    headers.set("Content-Disposition", attachmentDisposition(coverLetterPdfFilename(resume)));
+    headers.set("Content-Disposition", attachmentDisposition(coverLetterPdfFilename(resume, job.company)));
     return new NextResponse(blob, { headers });
   } catch (error) {
     if (isRateLimitError(error)) {

@@ -22,7 +22,8 @@ export const DOWNLOAD_FILES = {
   },
   coverLetter: {
     // The viewer's date, so the letter is dated the day the preview shows.
-    url: (id: string) => `/api/resumes/${id}/cover-letter/pdf?date=${localDay()}`,
+    // `id` is the job's: letters belong to jobs.
+    url: (id: string) => `/api/applications/${id}/cover-letter/pdf?date=${localDay()}`,
     fallbackName: "cover-letter.pdf",
     noun: "PDF",
   },
@@ -74,7 +75,8 @@ type DownloadSource =
   | { resumeId: string; prepare?: never }
   | {
       /**
-       * Runs before the download and resolves to the resume id. The editor
+       * Runs before the download and resolves to the id the file's address
+       * takes: the resume's, or the job's for a cover letter. The editor
        * passes its `flush`, so the file includes edits not yet auto-saved.
        */
       prepare: () => Promise<string | null>;

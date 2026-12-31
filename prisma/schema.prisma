@@ -103,7 +103,6 @@ model Resume {
   certifications  Certification[]
   awards          Award[]
   applications    JobApplication[]
-  coverLetter     CoverLetter?
   share           ResumeShare?
   interviewPreps  InterviewPrep[]
 
@@ -344,20 +343,19 @@ model UsageRecord {
   @@map("usage_records")
 }
 
-/// A resume's cover letter, at most one per resume. See features/cover-letter.
+/// A job's cover letter, at most one per job. Its look and the AI's facts come
+/// from the job's linked resume; company and role are the job's. See features/cover-letter.
 model CoverLetter {
   id     String @id @default(cuid())
   userId String
 
-  resumeId String @unique
-  resume   Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  jobApplicationId String         @unique
+  jobApplication   JobApplication @relation(fields: [jobApplicationId], references: [id], onDelete: Cascade)
 
-  company        String @default("")
-  role           String @default("")
   /// The name after "Dear"; empty for "Dear Hiring Manager".
-  recipient      String @default("")
+  recipient String @default("")
   /// Paragraphs of plain text separated by a blank line.
-  body           String @default("")
+  body      String @default("")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -385,6 +383,7 @@ model JobApplication {
   resumeId String?
   resume   Resume? @relation(fields: [resumeId], references: [id], onDelete: SetNull)
 
+  coverLetter   CoverLetter?
   interviewPrep InterviewPrep?
 
   createdAt DateTime @default(now())

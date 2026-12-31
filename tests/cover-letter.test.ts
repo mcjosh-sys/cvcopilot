@@ -73,16 +73,24 @@ describe("letter fields", () => {
   });
 
   test("a saved letter keeps the user's words with regular paragraphs", () => {
-    expect(parseLetterInput({ company: " Paystack ", body: "One.\r\n\r\n\r\nTwo.\n" })).toEqual({
+    expect(parseLetterInput({ company: " Paystack ", role: "Engineer", body: "One.\r\n\r\n\r\nTwo.\n" })).toEqual({
       company: "Paystack",
-      role: "",
+      role: "Engineer",
       recipient: "",
       body: "One.\n\nTwo.",
     });
   });
 
+  test("the company and role are the job's, so they follow the board's rules", () => {
+    expect(() => parseLetterInput({ company: " ", role: "Engineer" })).toThrow("Add the company name.");
+    expect(() => parseLetterInput({ company: "Paystack", role: "" })).toThrow("Add the job title.");
+    expect(() => parseLetterInput({ company: "P".repeat(121), role: "Engineer" })).toThrow(
+      "Keep the company name under 120 characters.",
+    );
+  });
+
   test("a letter over the cap is refused, not cut", () => {
-    expect(() => parseLetterInput({ body: "z".repeat(MAX_LETTER_LENGTH + 1) })).toThrow(InputError);
+    expect(() => parseLetterInput({ company: "Paystack", role: "Engineer", body: "z".repeat(MAX_LETTER_LENGTH + 1) })).toThrow(InputError);
   });
 
   test("a draft needs a job description and a known tone", () => {

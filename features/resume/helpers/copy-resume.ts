@@ -5,15 +5,15 @@ import { listModel } from "./list-models";
 import { RESUME_LISTS } from "./resume-lists";
 import { scoreResume } from "./score-resume";
 
-/** What a copy reads from its source: the lists and the cover letter. */
-export const COPY_SOURCE = { ...RESUME_LISTS, coverLetter: true } satisfies Prisma.ResumeInclude;
+/** What a copy reads from its source: the lists. Cover letters belong to jobs, so they aren't copied. */
+export const COPY_SOURCE = { ...RESUME_LISTS } satisfies Prisma.ResumeInclude;
 
 /** A stored resume as COPY_SOURCE loads it. */
 export type CopySource = Prisma.ResumeGetPayload<{ include: typeof COPY_SOURCE }>;
 
 /**
  * Writes a copy of `source` for `userId` inside the transaction: the resume
- * row, its lists with ids of their own, and its cover letter. Duplicate and
+ * row and its lists, with ids of their own. Duplicate and
  * "Make a resume for this job" both copy this way; the caller checks the
  * owner and the plan limit.
  */
@@ -24,12 +24,9 @@ export async function writeResumeCopy(
   {
     title,
     jobDescription = source.jobDescription,
-    letterFor,
   }: {
     title: string;
     jobDescription?: string | null;
-    /** The job the copy is for: its letter is addressed to this company and role. */
-    letterFor?: { company: string; role: string };
   },
 ): Promise<{ id: string }> {
   const rows = copyRows(listsOf(source));
@@ -67,19 +64,6 @@ export async function writeResumeCopy(
     if (rows[list].length === 0) continue;
     await listModel(tx, list).createMany({
       data: rows[list].map((row) => ({ ...row, resumeId: created.id })),
-    });
-  }
-  const letter = source.coverLetter;
-  if (letter) {
-    await tx.coverLetter.create({
-      data: {
-        userId,
-        resumeId: created.id,
-        company: letterFor?.company ?? letter.company,
-        role: letterFor?.role ?? letter.role,
-        recipient: letter.recipient,
-        body: letter.body,
-      },
     });
   }
   return created;

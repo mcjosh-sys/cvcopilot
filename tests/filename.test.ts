@@ -13,6 +13,15 @@ describe("coverLetterPdfFilename", () => {
     expect(coverLetterPdfFilename({ firstName: ' A/da ', lastName: null })).toBe("Ada - Cover letter.pdf");
     expect(coverLetterPdfFilename({})).toBe("Cover letter.pdf");
   });
+
+  test("then the company, which tells a resume's letters apart", () => {
+    expect(coverLetterPdfFilename({ firstName: "Ada", lastName: "Okafor" }, "Paystack")).toBe(
+      "Ada Okafor - Cover letter - Paystack.pdf",
+    );
+    expect(coverLetterPdfFilename({ firstName: "Ada" }, ' Acme: "Labs"/NG ')).toBe("Ada - Cover letter - Acme LabsNG.pdf");
+    expect(coverLetterPdfFilename({ firstName: "Ada" }, "  ")).toBe("Ada - Cover letter.pdf");
+    expect(coverLetterPdfFilename({}, "Kuda")).toBe("Cover letter - Kuda.pdf");
+  });
 });
 
 describe("resumePdfFilename", () => {

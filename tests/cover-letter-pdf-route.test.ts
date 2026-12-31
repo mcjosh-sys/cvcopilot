@@ -6,24 +6,42 @@ import { fakeLimitModels, resetTables } from "./fake-limit-tables";
 type Row = Record<string, unknown>;
 
 let resume: Row | null = null;
+let jobs: Row[] = [];
 let letters: Row[] = [];
 let printed: { html: string; margins: string }[] = [];
-let letterLookups: unknown[] = [];
+let jobLookups: unknown[] = [];
+let resumeLookups: string[] = [];
+
+const matches = (row: Row, where: Row) => Object.entries(where).every(([key, value]) => row[key] === value);
 
 mock.module("@/lib/db", () => ({
   prisma: {
     ...fakeLimitModels,
-    coverLetter: {
-      findUnique: async ({ where }: { where: { resumeId: string } }) => {
-        letterLookups.push(where);
-        return letters.find((l) => l.resumeId === where.resumeId) ?? null;
+    jobApplication: {
+      // Only what the route selects: the job's fields and its letter.
+      findFirst: async ({ where }: { where: Row }) => {
+        jobLookups.push(where);
+        const job = jobs.find((j) => matches(j, where));
+        if (!job) return null;
+        const letter = letters.find((l) => l.jobApplicationId === job.id);
+        return {
+          company: job.company,
+          role: job.role,
+          resumeId: job.resumeId,
+          coverLetter: letter ? { recipient: letter.recipient, body: letter.body } : null,
+        };
       },
     },
   },
 }));
 mock.module("@/server/action", () => ({ getUserId: async () => "user_1" }));
 // The real one is scoped to the signed-in owner and skips deleted resumes.
-mock.module("@/features/resume/actions/resume.actions", () => ({ getResume: async () => resume }));
+mock.module("@/features/resume/actions/resume.actions", () => ({
+  getResume: async (id: string) => {
+    resumeLookups.push(id);
+    return resume?.id === id ? resume : null;
+  },
+}));
 // The page as rendered, without fetching the stylesheet.
 mock.module("@/lib/pdf", () => ({
   printableHtml: async (page: ReactElement) => (await import("react-dom/server")).renderToString(page),
@@ -35,19 +53,20 @@ mock.module("@/server/action/pdf.action", () => ({
   },
 }));
 
-const { GET } = await import("@/app/api/resumes/[id]/cover-letter/pdf/route");
+const { GET } = await import("@/app/api/applications/[id]/cover-letter/pdf/route");
 const { RATE_LIMITS } = await import("@/lib/rate-limit");
 const { letterDate } = await import("@/features/cover-letter/components/letter-document");
 
-const download = (query = "") =>
-  GET(new Request(`http://localhost/api/resumes/resume_1/cover-letter/pdf${query}`), {
-    params: Promise.resolve({ id: "resume_1" }),
+const download = (query = "", id = "job_1") =>
+  GET(new Request(`http://localhost/api/applications/${id}/cover-letter/pdf${query}`), {
+    params: Promise.resolve({ id }),
   });
 
 beforeEach(() => {
   resetTables();
   printed = [];
-  letterLookups = [];
+  jobLookups = [];
+  resumeLookups = [];
   resume = {
     id: "resume_1",
     userId: "user_1",
@@ -61,13 +80,12 @@ beforeEach(() => {
     summary: "",
     ...Object.fromEntries(CHILD_LISTS.map((list) => [list, []])),
   };
+  jobs = [{ id: "job_1", userId: "user_1", resumeId: "resume_1", company: "Check Co", role: "Data analyst" }];
   letters = [
     {
       id: "letter_1",
-      resumeId: "resume_1",
+      jobApplicationId: "job_1",
       userId: "user_1",
-      company: "Check Co",
-      role: "Data analyst",
       recipient: "Ms Bello",
       body: "I write the weekly SQL reports at Kuda.\n\nI'd welcome a conversation <script>alert(1)</script>.",
     },
@@ -75,11 +93,11 @@ beforeEach(() => {
 });
 
 describe("cover letter PDF route", () => {
-  test("prints the letter in the resume's look, with letter margins and a named file", async () => {
+  test("prints the job's letter in its resume's look, with letter margins and a named file", async () => {
     const res = await download("?date=2026-12-30");
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("application/pdf");
-    expect(res.headers.get("Content-Disposition")).toContain('filename="Ada Okafor - Cover letter.pdf"');
+    expect(res.headers.get("Content-Disposition")).toContain('filename="Ada Okafor - Cover letter - Check Co.pdf"');
     expect(printed).toHaveLength(1);
     const { html, margins } = printed[0];
     expect(margins).toBe("letter");
@@ -100,19 +118,30 @@ describe("cover letter PDF route", () => {
     for (const { html } of printed) expect(html).toContain(letterDate());
   });
 
-  test("the letter is looked up by the owned resume, never by the id in the address", async () => {
+  test("the job is looked up for the signed-in user, and the look comes from the job's own resume", async () => {
+    jobs = [{ ...jobs[0], resumeId: "resume_9" }];
     resume = { ...resume, id: "resume_9" };
-    letters = [{ ...letters[0], resumeId: "resume_9" }];
     expect((await download()).status).toBe(200);
-    expect(letterLookups).toEqual([{ resumeId: "resume_9" }]);
+    expect(jobLookups).toEqual([{ id: "job_1", userId: "user_1" }]);
+    expect(resumeLookups).toEqual(["resume_9"]);
   });
 
-  test("another user's or a deleted resume is not found, and nothing is printed", async () => {
-    resume = null;
+  test("another user's job is not found, and nothing is printed", async () => {
+    jobs = [{ ...jobs[0], userId: "user_2" }];
     const res = await download();
     expect(res.status).toBe(404);
-    expect((await res.json()).error).toBe("Resume not found");
-    expect(letterLookups).toEqual([]);
+    expect((await res.json()).error).toBe("Job not found");
+    expect(resumeLookups).toEqual([]);
+    expect(printed).toEqual([]);
+  });
+
+  test("a job with no resume, or a deleted or someone else's one, says to link a resume", async () => {
+    for (const setup of [() => (jobs = [{ ...jobs[0], resumeId: null }]), () => (resume = null)]) {
+      setup();
+      const res = await download();
+      expect(res.status).toBe(404);
+      expect((await res.json()).error).toBe("Link a resume to this job first. The letter uses its design and header.");
+    }
     expect(printed).toEqual([]);
   });
 
