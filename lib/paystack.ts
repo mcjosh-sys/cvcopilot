@@ -35,7 +35,9 @@ export type PaystackTransaction = {
   id: number;
   reference: string;
   status: "success" | "failed" | "abandoned";
+  /** In the currency's minor unit (kobo for NGN). */
   amount: number;
+  currency: string;
   paid_at: string | null;
   metadata: unknown;
   customer: {
@@ -82,6 +84,31 @@ export async function initializeTransaction(
     body: JSON.stringify({
       email,
       plan: planCode,
+      metadata,
+      ...(callbackUrl && { callback_url: callbackUrl }),
+    }),
+  });
+}
+
+/**
+ * Creates a one-off Paystack charge (no plan) for an amount and currency set
+ * by our server, such as the job hunt pass. Never pass an amount from a request.
+ */
+export async function initializeOneOffTransaction(
+  email: string,
+  charge: { amount: number; currency: string },
+  metadata: Record<string, unknown>,
+  callbackUrl?: string,
+): Promise<PaystackTransactionInit> {
+  if (!Number.isInteger(charge.amount) || charge.amount <= 0) {
+    throw new Error("initializeOneOffTransaction needs a positive whole amount");
+  }
+  return paystackFetch<PaystackTransactionInit>("/transaction/initialize", {
+    method: "POST",
+    body: JSON.stringify({
+      email,
+      amount: charge.amount,
+      currency: charge.currency,
       metadata,
       ...(callbackUrl && { callback_url: callbackUrl }),
     }),

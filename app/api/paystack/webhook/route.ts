@@ -1,7 +1,9 @@
 import { env } from "@/env";
 import { prisma } from "@/lib/db";
 import { Plan } from "@/lib/generated/prisma";
+import { applyPassPayment } from "@/lib/paystack-pass";
 import {
+  isPassMetadata,
   metadataUserId,
   paidPlanFor,
   planCodeOf,
@@ -29,6 +31,17 @@ function verifyPaystackSignature(rawBody: string, signature: string): boolean {
 async function handleChargeSuccess(data: any) {
   // Renewal charges don't carry our checkout metadata, so they stop here for now.
   const userId = metadataUserId(data.metadata);
+  if (isPassMetadata(data.metadata)) {
+    await applyPassPayment({
+      reference: data.reference,
+      userId,
+      amount: data.amount,
+      currency: data.currency,
+      planCode: planCodeOf(data),
+      paidAt: data.paid_at ?? data.paidAt,
+    });
+    return;
+  }
   const customerCode: string | undefined = data.customer?.customer_code;
   if (!userId || !customerCode) return;
 

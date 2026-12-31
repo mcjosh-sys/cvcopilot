@@ -1,6 +1,8 @@
 import { env } from "@/env";
-import { initializeTransaction } from "@/lib/paystack";
+import { initializeOneOffTransaction, initializeTransaction } from "@/lib/paystack";
 import { isBillingInterval, proPlanCode } from "@/lib/paystack-plans";
+import { PASS } from "@/lib/plans";
+import { getPlanStatus } from "@/lib/subscription";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -23,6 +25,29 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
+    const email =
+      user.emailAddresses[0]?.emailAddress ?? `${userId}@cvcopilot.app`;
+
+    // callback_url: Paystack redirects here after payment.
+    // This activates the subscription immediately, acting as a fallback
+    // if the webhook is delayed or fails.
+    const callbackUrl = `${env.NEXT_PUBLIC_APP_URL}/api/paystack/callback`;
+
+    // The job hunt pass: one payment, amount and currency always ours.
+    if (body && typeof body === "object" && "kind" in body && body.kind === "pass") {
+      // A subscriber already has Pro, and a pass would run down alongside it unused.
+      if ((await getPlanStatus(userId)).source === "subscription") {
+        return NextResponse.json({ error: "You already have Pro." }, { status: 409 });
+      }
+      const transaction = await initializeOneOffTransaction(
+        email,
+        { amount: PASS.amount, currency: PASS.currency },
+        { userId, kind: "pass" },
+        callbackUrl,
+      );
+      return NextResponse.json({ authorizationUrl: transaction.authorization_url });
+    }
+
     // Only the interval comes from the browser. The plan code is always ours.
     const interval =
       body && typeof body === "object" && "interval" in body
@@ -34,14 +59,6 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-
-    const email =
-      user.emailAddresses[0]?.emailAddress ?? `${userId}@cvcopilot.app`;
-
-    // callback_url: Paystack redirects here after payment.
-    // This activates the subscription immediately, acting as a fallback
-    // if the webhook is delayed or fails.
-    const callbackUrl = `${env.NEXT_PUBLIC_APP_URL}/api/paystack/callback`;
 
     const transaction = await initializeTransaction(
       email,

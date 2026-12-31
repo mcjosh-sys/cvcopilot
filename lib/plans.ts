@@ -8,6 +8,20 @@ export const FREE_BORDER_STYLE = "SQUIRCLE";
 /** How long the free trial of Pro lasts. One per account, no card. */
 export const TRIAL_DAYS = 7;
 
+/**
+ * The job hunt pass: 30 days of Pro for one payment, no renewal. Shown in
+ * dollars and charged in naira at the Pro plans' rate (₦1,371.31 to the
+ * dollar), since this Paystack account can't charge USD. A charge for any
+ * other amount or currency is never applied.
+ */
+export const PASS = {
+  days: 30,
+  price: "$10.55",
+  /** In kobo: ₦14,467.32. */
+  amount: 1_446_732,
+  currency: "NGN",
+} as const;
+
 /** Plan dates are shown in Lagos time, on the server and in the browser alike. */
 export const DATE_TIME_ZONE = "Africa/Lagos";
 

@@ -70,6 +70,13 @@ export function metadataUserId(metadata: unknown): string | undefined {
   return undefined;
 }
 
+/** Whether our checkout marked the charge as a job hunt pass. Not proof of payment. */
+export function isPassMetadata(metadata: unknown): boolean {
+  return Boolean(
+    metadata && typeof metadata === "object" && "kind" in metadata && metadata.kind === "pass",
+  );
+}
+
 /** End of the period a payment made at `paidAt` pays for. */
 export function periodEnd(paidAt: Date, interval: BillingInterval): Date {
   const end = new Date(paidAt);

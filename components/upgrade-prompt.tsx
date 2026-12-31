@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { TrialButton } from "@/components/trial-button";
+import { PassButton } from "@/components/pass-button";
+import { PASS } from "@/lib/plans";
 import { getTrialOffer } from "@/features/billing/trial.actions";
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -156,8 +158,9 @@ export function UpgradePrompt({
           >
             Upgrade monthly, $9
           </Button>
+          <PassButton className="w-full" label={`${PASS.days}-day pass, ${PASS.price} once`} />
           <p className="text-center text-xs text-muted-foreground">
-            Paid in naira at checkout.
+            Paid in naira at checkout. The pass has no renewal.
           </p>
           <Button
             type="button"
