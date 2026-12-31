@@ -36,7 +36,9 @@ export function PaymentToast() {
       const msg =
         reason === "no_reference"
           ? "We couldn't confirm the payment because the redirect had no reference. If you were charged, email support@cvcopilot.app and we'll update your plan."
-          : "The payment didn't go through. You can try again from the pricing page.";
+          : kind === "pass"
+            ? "We couldn't add your pass. If you were charged, email support@cvcopilot.app and we'll add your days. Otherwise you can try again from Billing."
+            : "The payment didn't go through. You can try again from the pricing page.";
       toast.error("Payment not completed", {
         description: msg,
         duration: 8000,

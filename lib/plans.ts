@@ -12,7 +12,9 @@ export const TRIAL_DAYS = 7;
  * The job hunt pass: 30 days of Pro for one payment, no renewal. Shown in
  * dollars and charged in naira at the Pro plans' rate (₦1,371.31 to the
  * dollar), since this Paystack account can't charge USD. A charge for any
- * other amount or currency is never applied.
+ * other amount or currency is never applied. If Paystack is ever set to make
+ * customers pay the fees, the charged amount includes them and no pass would
+ * apply, so change that check first.
  */
 export const PASS = {
   days: 30,
