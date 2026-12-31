@@ -19,7 +19,24 @@ let failJobUpdate = false;
 let clock = Date.parse("2026-12-28T10:00:00.000Z");
 
 const tick = () => new Date((clock += 1000));
-const matches = (row: Row, where: Row) => Object.entries(where).every(([key, value]) => row[key] === value);
+/**
+ * Equality, `{ not }`, and the job filter the Cover letters page uses: an OR
+ * of `coverLetter: { is: null }` and `coverLetter: { is: { body } }`.
+ */
+function matches(row: Row, where: Row): boolean {
+  return Object.entries(where).every(([key, value]) => {
+    if (key === "OR") {
+      const letter = letters.find((l) => l.jobApplicationId === row.id) ?? null;
+      return (value as { coverLetter: { is: Row | null } }[]).some(({ coverLetter: { is } }) =>
+        is === null ? letter === null : letter !== null && matches(letter, is),
+      );
+    }
+    if (value && typeof value === "object" && !(value instanceof Date) && "not" in value) {
+      return row[key] !== (value as { not: unknown }).not;
+    }
+    return row[key] === value;
+  });
+}
 /** The fields a select asks for, following nested selects into lists and joined rows. */
 function pick(row: Row, select?: Select): Row {
   if (!select) return { ...row };
@@ -59,6 +76,25 @@ function lazy<T>(run: () => T): PromiseLike<Awaited<T>> {
 }
 
 const coverLetter = {
+  // Only the Cover letters page's list: newest edit first, with the job and its resume.
+  findMany: ({ where, select, take }: { where: Row; select: Select; take?: number }) =>
+    lazy(() =>
+      letters
+        .filter((l) => matches(l, where))
+        .sort(
+          (a, b) =>
+            (b.updatedAt as Date).getTime() - (a.updatedAt as Date).getTime() ||
+            String(a.id).localeCompare(String(b.id)),
+        )
+        .slice(0, take)
+        .map((l) => {
+          const out = pick(l, { ...select, jobApplication: undefined });
+          const jobSelect = (select.jobApplication as { select: Select }).select;
+          const row = applications.find((a) => a.id === l.jobApplicationId)!;
+          out.jobApplication = jobOut(row, jobSelect);
+          return out;
+        }),
+    ),
   upsert: ({ where, create, update, select }: { where: Row; create: Row; update: Row; select?: Select }) =>
     lazy(() => {
       checkColumns("CoverLetter", LETTER_COLUMNS, create);
@@ -182,7 +218,7 @@ mock.module("@/features/ai/providers/factory", () => ({
   }),
 }));
 
-const { getCoverLetter, setLetterResume, startCoverLetter, saveCoverLetter, writeCoverLetterDraft } = await import(
+const { getCoverLetter, getCoverLettersPage, setLetterResume, startCoverLetter, saveCoverLetter, writeCoverLetterDraft } = await import(
   "@/features/cover-letter/actions/cover-letter.actions"
 );
 const { parseResumeToTemplateResume } = await import("@/features/editor/helpers/resume-helpers");
@@ -323,6 +359,67 @@ describe("getCoverLetter", () => {
     applications = [job("job_1", { userId: "user_2" })];
     await expect(getCoverLetter("job_1")).rejects.toThrow("Job not found");
     await expect(getCoverLetter("job_missing")).rejects.toThrow("Job not found");
+  });
+});
+
+describe("getCoverLettersPage", () => {
+  const letter = (jobApplicationId: string, body: string, extra: Row = {}): Row => ({
+    id: `letter_${jobApplicationId}`,
+    jobApplicationId,
+    userId: "user_1",
+    recipient: "",
+    body,
+    updatedAt: tick(),
+    ...extra,
+  });
+
+  test("lists letters with words in them, newest edit first, with the job and its resume", async () => {
+    resumes = [storedResume(), storedResume({ id: "resume_gone", isDeleted: true })];
+    applications = [
+      job("job_old", { company: "Paystack", role: "Engineer", status: "APPLIED" }),
+      job("job_new", { company: "Kuda", role: "Lead", resumeId: "resume_gone" }),
+      job("job_cleared"),
+      job("job_theirs", { userId: "user_2" }),
+    ];
+    letters = [
+      letter("job_old", "One two three."),
+      letter("job_cleared", ""),
+      letter("job_theirs", "Not mine.", { userId: "user_2" }),
+      letter("job_new", "Four five."),
+    ];
+    const { letters: rows } = await getCoverLettersPage();
+    expect(rows).toEqual([
+      { jobId: "job_new", company: "Kuda", role: "Lead", status: "SAVED", resumeTitle: null, words: 2, updatedAt: letters[3].updatedAt as Date },
+      { jobId: "job_old", company: "Paystack", role: "Engineer", status: "APPLIED", resumeTitle: "Frontend CV", words: 3, updatedAt: letters[0].updatedAt as Date },
+    ]);
+    // No letter bodies go to the page.
+    expect(JSON.stringify(rows)).not.toContain("One two three");
+  });
+
+  test("a new letter can be for a job with no letter, or an emptied one, but not a written one", async () => {
+    applications = [job("job_written"), job("job_none"), job("job_cleared"), job("job_theirs", { userId: "user_2" })];
+    letters = [letter("job_written", "Written."), letter("job_cleared", "")];
+    const { jobsWithoutLetter } = await getCoverLettersPage();
+    expect(jobsWithoutLetter).toEqual([
+      { id: "job_cleared", company: "Flutterwave", role: "Senior Frontend Engineer" },
+      { id: "job_none", company: "Flutterwave", role: "Senior Frontend Engineer" },
+    ]);
+  });
+
+  test("the resumes for a new job are the user's live ones, newest edit first", async () => {
+    resumes = [
+      storedResume(),
+      storedResume({ id: "resume_new", title: "Backend CV", updatedAt: new Date("2026-12-27T10:00:00Z") }),
+      storedResume({ id: "resume_deleted", isDeleted: true }),
+    ];
+    expect((await getCoverLettersPage()).resumes).toEqual([
+      { id: "resume_new", title: "Backend CV" },
+      { id: "resume_1", title: "Frontend CV" },
+    ]);
+  });
+
+  test("with nothing written, there are no letters", async () => {
+    expect((await getCoverLettersPage()).letters).toEqual([]);
   });
 });
 
