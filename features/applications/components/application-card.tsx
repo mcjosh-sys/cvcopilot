@@ -198,18 +198,17 @@ export function ApplicationCard({
             <FileText className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{card.resume.title}</span>
           </Link>
-        ) : open ? (
+        ) : (
+          // Every job has a resume; one whose resume was deleted picks another.
           <button
             type="button"
-            onClick={() => onMakeResume(card)}
+            onClick={() => onEdit(card.id)}
             className="flex min-w-0 items-center gap-1.5 rounded-sm text-xs font-medium text-mark underline-offset-4 hover:underline"
           >
-            <FilePlus2 className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate">Make a resume</span>
+            <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">Choose a resume</span>
             <span className="sr-only"> for {name}</span>
           </button>
-        ) : (
-          <span className="text-xs text-muted-foreground">No resume linked</span>
         )}
         <StatusSelect
           value={card.status}

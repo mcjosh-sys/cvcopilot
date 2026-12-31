@@ -30,6 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MAX_JOB_DESCRIPTION_LENGTH } from "@/features/ai/input-limits";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -60,11 +61,8 @@ const EMPTY: FormInput = {
   status: "SAVED",
   deadline: "",
   notes: "",
-  resumeId: null,
+  resumeId: "",
 };
-
-/** No resume, in the resume menu. Radix menus can't use "" as a value. */
-const NO_RESUME = "none";
 
 function fromDetails(details: ApplicationDetails): FormInput {
   return {
@@ -75,7 +73,8 @@ function fromDetails(details: ApplicationDetails): FormInput {
     status: details.status,
     deadline: details.deadline ?? "",
     notes: details.notes,
-    resumeId: details.resume?.id ?? null,
+    // A job whose resume was deleted has to choose another before it saves.
+    resumeId: details.resume?.id ?? "",
   };
 }
 
@@ -116,11 +115,14 @@ export function ApplicationDialog({
   };
   // Not a dependency below: a new callback from the parent mustn't reload the form.
   const closeFromEffect = useEffectEvent(closeDialog);
+  // Read when the dialog opens: a fresh resume list mustn't reset what's typed.
+  const newestResume = useEffectEvent(() => resumes[0]?.id ?? "");
 
   useEffect(() => {
     if (!open) return;
     if (!editId) {
-      form.reset(EMPTY);
+      // A new job starts with the most recently edited resume.
+      form.reset({ ...EMPTY, resumeId: newestResume() });
       return;
     }
     let cancelled = false;
@@ -297,26 +299,37 @@ export function ApplicationDialog({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Resume for this job</FormLabel>
-                        <Select
-                          value={field.value ?? NO_RESUME}
-                          onValueChange={(value) => field.onChange(value === NO_RESUME ? null : value)}
-                        >
-                          <FormControl>
-                            <SelectTrigger className="w-full">
-                              <SelectValue />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value={NO_RESUME}>None yet</SelectItem>
-                            {resumeOptions.map((resume) => (
-                              <SelectItem key={resume.id} value={resume.id}>
-                                {resume.title}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        {resumeOptions.length > 0 ? (
+                          <Select value={field.value || undefined} onValueChange={field.onChange}>
+                            <FormControl>
+                              <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Choose a resume" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {resumeOptions.map((resume) => (
+                                <SelectItem key={resume.id} value={resume.id}>
+                                  {resume.title}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <p className="text-sm">
+                            Every job needs the resume you&apos;re applying with, and you don&apos;t
+                            have one yet.{" "}
+                            <Link
+                              href="/resumes"
+                              className="font-medium text-mark underline-offset-4 hover:underline"
+                            >
+                              Make a resume first
+                            </Link>
+                            .
+                          </p>
+                        )}
                         <FormDescription>
-                          With a job description, the card shows how well this resume matches it.
+                          Its cover letter uses this resume&apos;s look. With a job description, the
+                          card shows how well the resume matches it.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -392,7 +405,7 @@ export function ApplicationDialog({
                   Cancel
                 </Button>
                 {/* Not LoadingButton: its check mark after loading would also show when the save failed. */}
-                <Button type="submit" disabled={isSubmitting || loading}>
+                <Button type="submit" disabled={isSubmitting || loading || resumeOptions.length === 0}>
                   {isSubmitting && <Loader2 className="animate-spin" aria-hidden="true" />}
                   {isSubmitting ? "Saving…" : isEdit ? "Save changes" : "Add job"}
                 </Button>

@@ -186,7 +186,8 @@ beforeEach(() => {
 });
 
 describe("parseApplicationInput", () => {
-  const parse = (input: Row) => parseApplicationInput({ company: "Paylane", role: "Frontend Engineer", ...input });
+  const parse = (input: Row) =>
+    parseApplicationInput({ company: "Paylane", role: "Frontend Engineer", resumeId: "resume_1", ...input });
   const problem = (input: Row) => {
     try {
       parse(input);
@@ -198,7 +199,7 @@ describe("parseApplicationInput", () => {
   };
 
   test("trims the names and fills in the defaults", () => {
-    expect(parseApplicationInput({ company: "  Paylane ", role: " Frontend Engineer\n" })).toEqual({
+    expect(parseApplicationInput({ company: "  Paylane ", role: " Frontend Engineer\n", resumeId: "resume_1" })).toEqual({
       company: "Paylane",
       role: "Frontend Engineer",
       url: null,
@@ -206,8 +207,15 @@ describe("parseApplicationInput", () => {
       status: "SAVED",
       deadline: null,
       notes: "",
-      resumeId: undefined,
+      resumeId: "resume_1",
     });
+  });
+
+  test("every job needs a resume", () => {
+    for (const resumeId of [undefined, null, "", 7]) {
+      expect({ resumeId, problem: problem({ resumeId }) }).toEqual({ resumeId, problem: "Choose the resume for this job." });
+    }
+    expect(problem({ resumeId: "x".repeat(65) })).not.toBeNull();
   });
 
   test("the company and job title are required and capped", () => {
@@ -271,7 +279,13 @@ describe("appliedAtFor", () => {
 describe("createApplication", () => {
   test("stores the application for the user and returns it", async () => {
     const created = ok(
-      await createApplication({ company: "Paylane", role: "Frontend Engineer", deadline: "2027-01-15", url: "paylane.com/jobs/1" }),
+      await createApplication({
+        company: "Paylane",
+        role: "Frontend Engineer",
+        deadline: "2027-01-15",
+        url: "paylane.com/jobs/1",
+        resumeId: "resume_1",
+      }),
     );
     expect(created).toMatchObject({
       company: "Paylane",
@@ -280,17 +294,29 @@ describe("createApplication", () => {
       status: "SAVED",
       deadline: "2027-01-15",
       appliedAt: null,
-      resume: null,
+      resume: { id: "resume_1", title: "Frontend CV" },
     });
     expect(applications).toHaveLength(1);
-    expect(applications[0]).toMatchObject({ userId: "user_1", resumeId: null });
+    expect(applications[0]).toMatchObject({ userId: "user_1", resumeId: "resume_1" });
   });
 
   test("created as Applied, it records when", async () => {
     const before = Date.now();
-    const created = ok(await createApplication({ company: "Paylane", role: "Engineer", status: "APPLIED" }));
+    const created = ok(await createApplication({ company: "Paylane", role: "Engineer", status: "APPLIED", resumeId: "resume_1" }));
     expect(created.appliedAt).toBeInstanceOf(Date);
     expect(created.appliedAt!.getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  test("a job without a resume is refused", async () => {
+    // What an old client or a hand-made request could send.
+    for (const resumeId of [undefined, null, ""] as string[]) {
+      expect(await createApplication({ company: "Paylane", role: "Engineer", resumeId })).toEqual({
+        ok: false,
+        error: "Choose the resume for this job.",
+      });
+    }
+    expect(applications).toHaveLength(0);
+    expect(tables.rateLimit).toHaveLength(0);
   });
 
   test("links a resume only if it's the user's and not deleted", async () => {
@@ -309,7 +335,7 @@ describe("createApplication", () => {
   });
 
   test("bad input is returned as a message and isn't counted against the rate limit", async () => {
-    expect(await createApplication({ company: "", role: "Engineer" })).toEqual({
+    expect(await createApplication({ company: "", role: "Engineer", resumeId: "resume_1" })).toEqual({
       ok: false,
       error: "Add the company name.",
     });
@@ -319,8 +345,10 @@ describe("createApplication", () => {
 
   test("a flood of adds hits the rate limit", async () => {
     const { limit } = RATE_LIMITS.applications;
-    for (let i = 0; i < limit; i++) ok(await createApplication({ company: `Company ${i}`, role: "Engineer" }));
-    const result = await createApplication({ company: "One more", role: "Engineer" });
+    for (let i = 0; i < limit; i++) {
+      ok(await createApplication({ company: `Company ${i}`, role: "Engineer", resumeId: "resume_1" }));
+    }
+    const result = await createApplication({ company: "One more", role: "Engineer", resumeId: "resume_1" });
     expect(result.ok).toBe(false);
     expect(result).toHaveProperty("retryAfter");
     expect(applications).toHaveLength(limit);
@@ -333,8 +361,10 @@ describe("updateApplication and setApplicationStatus", () => {
     id = ok(await createApplication({ company: "Paylane", role: "Engineer", resumeId: "resume_1", notes: "Ask Tolu" })).id;
   });
 
-  test("the form replaces the fields; leaving out the resume keeps the link", async () => {
-    const updated = ok(await updateApplication(id, { company: "Paylane Ltd", role: "Senior Engineer", jobDescription: JOB }));
+  test("the form replaces the fields", async () => {
+    const updated = ok(
+      await updateApplication(id, { company: "Paylane Ltd", role: "Senior Engineer", jobDescription: JOB, resumeId: "resume_1" }),
+    );
     expect(updated).toMatchObject({
       company: "Paylane Ltd",
       role: "Senior Engineer",
@@ -344,8 +374,14 @@ describe("updateApplication and setApplicationStatus", () => {
     });
   });
 
-  test("null unlinks the resume, and another of the user's resumes can be linked", async () => {
-    expect(ok(await updateApplication(id, { company: "Paylane", role: "Engineer", resumeId: null })).resume).toBeNull();
+  test("a job can't lose its resume, but can move to another of the user's resumes", async () => {
+    for (const resumeId of [undefined, null, ""] as string[]) {
+      expect(await updateApplication(id, { company: "Paylane", role: "Engineer", resumeId })).toEqual({
+        ok: false,
+        error: "Choose the resume for this job.",
+      });
+    }
+    expect(applications[0].resumeId).toBe("resume_1");
     resumes.push(storedResume("resume_2", { title: "Backend CV" }));
     const relinked = ok(await updateApplication(id, { company: "Paylane", role: "Engineer", resumeId: "resume_2" }));
     expect(relinked.resume).toEqual({ id: "resume_2", title: "Backend CV" });
@@ -370,7 +406,8 @@ describe("updateApplication and setApplicationStatus", () => {
 
     expect(ok(await setApplicationStatus(id, "SAVED")).appliedAt!.getTime()).toBe(first);
     expect(ok(await setApplicationStatus(id, "INTERVIEW")).appliedAt!.getTime()).toBe(first);
-    expect(ok(await updateApplication(id, { company: "Paylane", role: "Engineer", status: "APPLIED" })).appliedAt!.getTime()).toBe(first);
+    const edited = ok(await updateApplication(id, { company: "Paylane", role: "Engineer", status: "APPLIED", resumeId: "resume_1" }));
+    expect(edited.appliedAt!.getTime()).toBe(first);
   });
 
   test("an unknown status is refused", async () => {
@@ -381,13 +418,15 @@ describe("updateApplication and setApplicationStatus", () => {
 
 describe("ownership", () => {
   test("another user can't read, change or delete an application", async () => {
-    const id = ok(await createApplication({ company: "Paylane", role: "Engineer" })).id;
+    const id = ok(await createApplication({ company: "Paylane", role: "Engineer", resumeId: "resume_1" })).id;
     const before = structuredClone(applications);
     userId = "user_2";
 
     expect(await getApplication(id)).toBeNull();
     expect(await getApplications()).toEqual([]);
-    await expect(updateApplication(id, { company: "Mine now", role: "Engineer" })).rejects.toThrow("Application not found");
+    await expect(updateApplication(id, { company: "Mine now", role: "Engineer", resumeId: "resume_1" })).rejects.toThrow(
+      "Application not found",
+    );
     await expect(setApplicationStatus(id, "OFFER")).rejects.toThrow("Application not found");
     await expect(deleteApplication(id)).rejects.toThrow("Application not found");
     expect(applications).toEqual(before);
