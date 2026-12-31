@@ -2,11 +2,12 @@
 
 import { prisma } from "@/lib/db";
 import { UpgradeRequiredError } from "@/lib/errors";
-import { AIFeature, Plan } from "@/lib/generated/prisma";
+import { AIFeature, Plan, TimedAccess } from "@/lib/generated/prisma";
 import {
   AI_FEATURE_LABELS,
   AI_LIMITS,
   RESUME_LIMITS,
+  TRIAL_DAYS,
 } from "@/lib/plans";
 
 function currentPeriodStart(): Date {
@@ -14,12 +15,89 @@ function currentPeriodStart(): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
+// ─── Plan ─────────────────────────────────────────────────────────────────────
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Where a user's Pro comes from. */
+export type PlanSource = "subscription" | "trial" | "pass";
+
+export type PlanStatus = {
+  plan: Plan;
+  /** null on Free. */
+  source: PlanSource | null;
+  /** When a trial or pass ends; null for a subscription or Free. */
+  endsAt: Date | null;
+};
+
+type PlanRow = { plan: Plan; accessEndsAt: Date | null; accessKind: TimedAccess | null };
+
+const PLAN_ROW = { plan: true, accessEndsAt: true, accessKind: true } as const;
+
+/**
+ * The plan a subscription row gives at `now`. A paid plan wins; otherwise a
+ * trial or pass gives Pro until its end, and then it's Free again with no
+ * webhook or job involved.
+ */
+export function planStatusOf(row: PlanRow | null, now = new Date()): PlanStatus {
+  if (row && row.plan !== Plan.FREE) return { plan: row.plan, source: "subscription", endsAt: null };
+  if (row?.accessEndsAt && row.accessEndsAt.getTime() > now.getTime()) {
+    return {
+      plan: Plan.PRO,
+      source: row.accessKind === TimedAccess.TRIAL ? "trial" : "pass",
+      endsAt: row.accessEndsAt,
+    };
+  }
+  return { plan: Plan.FREE, source: null, endsAt: null };
+}
+
+export async function getPlanStatus(userId: string): Promise<PlanStatus> {
+  const row = await prisma.subscription.findUnique({ where: { userId }, select: PLAN_ROW });
+  return planStatusOf(row);
+}
+
+/** Every plan check goes through here, so a trial or pass counts everywhere. */
 export async function getUserPlan(userId: string): Promise<Plan> {
-  const sub = await prisma.subscription.findUnique({
+  return (await getPlanStatus(userId)).plan;
+}
+
+/** Whether the user can start the free trial: on Free, and never had one. */
+export async function canStartTrial(userId: string): Promise<boolean> {
+  const row = await prisma.subscription.findUnique({
     where: { userId },
-    select: { plan: true },
+    select: { ...PLAN_ROW, trialUsedAt: true },
   });
-  return sub?.plan ?? Plan.FREE;
+  return planStatusOf(row).plan === Plan.FREE && !row?.trialUsedAt;
+}
+
+export type TrialResult = { ok: true; endsAt: Date } | { ok: false; error: string };
+
+/**
+ * Starts the account's one free trial: Pro for TRIAL_DAYS. The checks are in
+ * the update itself, so two clicks start one trial, and a pass or payment that
+ * lands first makes this one refuse.
+ */
+export async function startTrialFor(userId: string, now = new Date()): Promise<TrialResult> {
+  await prisma.subscription.createMany({ data: [{ userId }], skipDuplicates: true });
+  const endsAt = new Date(now.getTime() + TRIAL_DAYS * DAY_MS);
+  const { count } = await prisma.subscription.updateMany({
+    where: {
+      userId,
+      trialUsedAt: null,
+      plan: Plan.FREE,
+      OR: [{ accessEndsAt: null }, { accessEndsAt: { lte: now } }],
+    },
+    data: { trialUsedAt: now, accessEndsAt: endsAt, accessKind: TimedAccess.TRIAL },
+  });
+  if (count === 1) return { ok: true, endsAt };
+
+  // Refused: read the row again only to say why.
+  const row = await prisma.subscription.findUnique({
+    where: { userId },
+    select: { ...PLAN_ROW, trialUsedAt: true },
+  });
+  if (planStatusOf(row, now).plan !== Plan.FREE) return { ok: false, error: "You already have Pro." };
+  return { ok: false, error: "You've already had your free week of Pro." };
 }
 
 export async function checkResumeLimit(userId: string): Promise<void> {

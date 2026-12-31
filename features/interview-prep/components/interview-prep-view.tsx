@@ -1,5 +1,6 @@
 "use client";
 
+import { usePlanChanged } from "@/hooks/use-plan-changed";
 import { UpgradePrompt } from "@/components/upgrade-prompt";
 import {
   AlertDialog,
@@ -109,6 +110,12 @@ export function InterviewPrepView({
   const { job, resumes } = details;
   const [prep, setPrep] = useState(details.prep);
   const [usage, setUsage] = useState(initialUsage);
+  // A trial started from the upgrade prompt brings Pro's credits without a reload.
+  usePlanChanged(() => {
+    getAIUsageSummary()
+      .then((items) => setUsage(items.find((item) => item.feature === "INTERVIEW_PREP") ?? null))
+      .catch(() => {});
+  });
   const [resumeId, setResumeId] = useState(() => firstResume(details));
   const [writing, setWriting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);

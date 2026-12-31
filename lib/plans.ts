@@ -5,6 +5,15 @@ export const FREE_TEMPLATES = ["aurora", "ledger", "slate"] as const;
 export const FREE_COLOR = "default";
 export const FREE_BORDER_STYLE = "SQUIRCLE";
 
+/** How long the free trial of Pro lasts. One per account, no card. */
+export const TRIAL_DAYS = 7;
+
+/** Plan dates are shown in Lagos time, on the server and in the browser alike. */
+export const DATE_TIME_ZONE = "Africa/Lagos";
+
+/** A window event for when the plan changes in this tab, so the top bar's badge catches up. */
+export const PLAN_CHANGED_EVENT = "cvcopilot:plan-changed";
+
 export const RESUME_LIMITS: Record<Plan, number> = {
   FREE: 2,
   PRO: Infinity,

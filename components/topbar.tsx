@@ -8,6 +8,7 @@ import {
   MobileMenuTrigger,
 } from "@/components/ui/mobile-menu";
 import { getCurrentPlan } from "@/features/ai/actions/usage.action";
+import { usePlanChanged } from "@/hooks/use-plan-changed";
 import { UserButton } from "@clerk/nextjs";
 import { CreditCard } from "lucide-react";
 import Link from "next/link";
@@ -29,9 +30,15 @@ const isCurrent = (pathname: string, paths: string[]) =>
 function PlanBadge() {
   const [plan, setPlan] = useState<"FREE" | "PRO" | "TEAM" | null>(null);
 
+  const load = () =>
+    getCurrentPlan()
+      .then((p) => setPlan(p as "FREE" | "PRO" | "TEAM"))
+      .catch(() => {});
+
   useEffect(() => {
-    getCurrentPlan().then((p) => setPlan(p as "FREE" | "PRO" | "TEAM"));
+    load();
   }, []);
+  usePlanChanged(load);
 
   if (!plan) return null;
 

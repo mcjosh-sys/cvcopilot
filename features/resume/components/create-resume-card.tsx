@@ -1,5 +1,6 @@
 "use client";
 import { UpgradePrompt } from "@/components/upgrade-prompt";
+import { usePlanChanged } from "@/hooks/use-plan-changed";
 import { Button } from "@/components/ui/button";
 import { getCurrentPlan } from "@/features/ai/actions/usage.action";
 import { ImportCvDialog } from "@/features/import/components/import-cv-dialog";
@@ -19,15 +20,19 @@ export const CreateResumeCard: React.FC<{ asButton?: boolean }> = ({
   const [resumeCount, setResumeCount] = useState<number | null>(null);
   const [limit, setLimit] = useState<number>(Infinity);
 
+  const loadLimit = () =>
+    Promise.all([getUserResumes(), getCurrentPlan()])
+      .then(([resumes, plan]) => {
+        setResumeCount(resumes.length);
+        setLimit(RESUME_LIMITS[plan as keyof typeof RESUME_LIMITS] ?? 2);
+      })
+      .catch(() => {});
+
   useEffect(() => {
-    Promise.all([
-      getUserResumes(),
-      getCurrentPlan(),
-    ]).then(([resumes, plan]) => {
-      setResumeCount(resumes.length);
-      setLimit(RESUME_LIMITS[plan as keyof typeof RESUME_LIMITS] ?? 2);
-    });
+    loadLimit();
   }, []);
+  // A trial started from the upgrade prompt lifts the limit straight away.
+  usePlanChanged(loadLimit);
 
   const isAtLimit =
     resumeCount !== null && limit !== Infinity && resumeCount >= limit;

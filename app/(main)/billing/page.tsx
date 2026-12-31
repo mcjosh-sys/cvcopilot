@@ -7,6 +7,8 @@ import { CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { getBillingData } from "./actions";
 import { CancelSubscriptionButton } from "./cancel-button";
+import { TrialButton } from "@/components/trial-button";
+import { DATE_TIME_ZONE, TRIAL_DAYS } from "@/lib/plans";
 
 export const metadata = {
   title: "Billing",
@@ -15,10 +17,12 @@ export const metadata = {
 
 function fmt(date: Date | null) {
   if (!date) return "Not available";
+  // Lagos time, as the trial toast shows it: the server runs in UTC.
   return date.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: DATE_TIME_ZONE,
   });
 }
 
@@ -50,11 +54,13 @@ const FREE_INCLUDES: [string, string][] = [
 const meterClass = "h-2 rounded-[2px] bg-border";
 
 export default async function BillingPage() {
-  const { plan, resumeCount, resumeLimit, subscription, usage } =
+  const { plan, status, trialAvailable, resumeCount, resumeLimit, subscription, usage } =
     await getBillingData();
 
   const isPro = plan === "PRO" || plan === "TEAM";
   const planName = plan === "TEAM" ? "Team" : isPro ? "Pro" : "Free";
+  const planLabel =
+    status.source === "trial" ? "Pro trial" : status.source === "pass" ? "Pro pass" : planName;
 
   return (
     <PageWrapper>
@@ -73,77 +79,137 @@ export default async function BillingPage() {
             <CardHeader>
               <div className="flex items-baseline justify-between gap-4">
                 <CardTitle className="text-base">Current plan</CardTitle>
-                <span className="text-lg font-semibold">{planName}</span>
+                <span className="text-lg font-semibold">{planLabel}</span>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              {isPro && subscription ? (
+              {status.source === "subscription" ? (
+                subscription &&
+                (subscription.paystackSubscriptionCode || subscription.currentPeriodEnd) ? (
+                  <>
+                    <dl className="divide-y rounded-md border text-sm">
+                      <div className="flex items-center justify-between gap-4 px-4 py-3">
+                        <dt className="text-muted-foreground">
+                          {subscription.cancelAtPeriodEnd
+                            ? "Access until"
+                            : "Next renewal"}
+                        </dt>
+                        <dd className="font-medium tabular-nums">
+                          {fmt(subscription.currentPeriodEnd)}
+                        </dd>
+                      </div>
+                      {subscription.paystackPlanCode && (
+                        <div className="flex items-center justify-between gap-4 px-4 py-3">
+                          <dt className="text-muted-foreground">Plan code</dt>
+                          <dd className="min-w-0">
+                            <code className="block truncate rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">
+                              {subscription.paystackPlanCode}
+                            </code>
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                    {subscription.cancelAtPeriodEnd ? (
+                      <div
+                        role="status"
+                        className="flex items-start gap-2 rounded-md border border-tape/70 bg-tape/15 px-3 py-2.5 text-sm"
+                      >
+                        <CalendarDays
+                          className="mt-0.5 size-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <p>
+                          Your subscription is cancelled and won&apos;t renew. You
+                          keep Pro until{" "}
+                          <strong className="font-semibold">
+                            {fmt(subscription.currentPeriodEnd)}
+                          </strong>
+                          .
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="text-sm text-muted-foreground">
+                          Renews automatically. You can cancel at any time.
+                        </p>
+                        <CancelSubscriptionButton />
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="max-w-prose text-sm text-muted-foreground">
+                    Your {planName} access is active. Renewal details aren&apos;t
+                    available here; email support@cvcopilot.app if you need them.
+                  </p>
+                )
+              ) : status.source ? (
                 <>
                   <dl className="divide-y rounded-md border text-sm">
                     <div className="flex items-center justify-between gap-4 px-4 py-3">
                       <dt className="text-muted-foreground">
-                        {subscription.cancelAtPeriodEnd
-                          ? "Access until"
-                          : "Next renewal"}
+                        {status.source === "trial" ? "Free trial ends" : "Pass ends"}
                       </dt>
-                      <dd className="font-medium tabular-nums">
-                        {fmt(subscription.currentPeriodEnd)}
-                      </dd>
+                      <dd className="font-medium tabular-nums">{fmt(status.endsAt)}</dd>
                     </div>
-
-                    {subscription.paystackPlanCode && (
-                      <div className="flex items-center justify-between gap-4 px-4 py-3">
-                        <dt className="text-muted-foreground">Plan code</dt>
-                        <dd className="min-w-0">
-                          <code className="block truncate rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">
-                            {subscription.paystackPlanCode}
-                          </code>
-                        </dd>
-                      </div>
-                    )}
                   </dl>
-
-                  {subscription.cancelAtPeriodEnd ? (
-                    <div
-                      role="status"
-                      className="flex items-start gap-2 rounded-md border border-tape/70 bg-tape/15 px-3 py-2.5 text-sm"
-                    >
-                      <CalendarDays
-                        className="mt-0.5 size-4 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <p>
-                        Your subscription is cancelled and won&apos;t renew. You
-                        keep Pro until{" "}
-                        <strong className="font-semibold">
-                          {fmt(subscription.currentPeriodEnd)}
-                        </strong>
-                        .
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div
+                    role="status"
+                    className="flex items-start gap-2 rounded-md border border-tape/70 bg-tape/15 px-3 py-2.5 text-sm"
+                  >
+                    <CalendarDays className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                    <p>
+                      You have Pro until{" "}
+                      <strong className="font-semibold">{fmt(status.endsAt)}</strong>.
+                      Then you&apos;re back on Free, with everything you made kept.
+                      Nothing renews, so there&apos;s nothing to cancel.
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="space-y-1">
                       <p className="text-sm text-muted-foreground">
-                        Renews automatically. You can cancel at any time.
+                        To keep Pro after that, subscribe for $9 a month or $79 a
+                        year. It starts when you pay.
                       </p>
-                      <CancelSubscriptionButton />
+                      <p className="text-xs text-muted-foreground">
+                        Paid in naira at checkout.
+                      </p>
                     </div>
-                  )}
+                    <Button asChild variant="outline" className="shrink-0">
+                      <Link href="/#pricing">See Pro plans</Link>
+                    </Button>
+                  </div>
                 </>
-              ) : isPro ? (
-                <p className="max-w-prose text-sm text-muted-foreground">
-                  Your {planName} access is active. Renewal details aren&apos;t
-                  available here; email support@cvcopilot.app if you need them.
-                </p>
               ) : (
                 <div className="space-y-4">
-                  <p className="max-w-prose text-sm text-muted-foreground">
-                    Pro gives you unlimited resumes, all 15 templates and higher
-                    monthly AI limits for $9 a month or $79 a year.
+                  {trialAvailable ? (
+                    <>
+                      <p className="max-w-prose text-sm text-muted-foreground">
+                        Try Pro free for {TRIAL_DAYS} days: unlimited resumes, all
+                        15 templates and Pro&apos;s monthly AI limits. No card, and
+                        nothing to cancel. Afterwards you&apos;re back on Free with
+                        everything you made kept.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <TrialButton />
+                        <Button asChild variant="outline">
+                          <Link href="/#pricing">See Pro plans</Link>
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="max-w-prose text-sm text-muted-foreground">
+                        Pro gives you unlimited resumes, all 15 templates and higher
+                        monthly AI limits for $9 a month or $79 a year.
+                      </p>
+                      <Button asChild variant="tape">
+                        <Link href="/#pricing">Upgrade to Pro</Link>
+                      </Button>
+                    </>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Prices in US dollars, paid in naira at checkout.
                   </p>
-                  <Button asChild variant="tape">
-                    <Link href="/#pricing">Upgrade to Pro</Link>
-                  </Button>
                 </div>
               )}
             </CardContent>
